@@ -29,7 +29,7 @@ import Constants from 'expo-constants';
 const OVERRIDE_IP = null;
 
 // Used when the address cannot be found automatically (same IP as api/client.js).
-const FALLBACK_IP = '192.168.1.8';
+const FALLBACK_IP = '192.168.8.159';
 
 const BOOKING_PORT = 5001;
 
@@ -44,7 +44,7 @@ export const API_BASE_URL = `http://${BOOKING_SERVER_IP}:${BOOKING_PORT}/api/v1`
 // TEMPORARY: until the booking service checks the login token, the driver id is
 // sent in the "x-driver-id" header. It must be a UUID and must match
 // DEV_DRIVER_ID in the booking service .env while the Ride Service is not connected.
-export const DEV_DRIVER_ID = '11111111-1111-4111-8111-111111111111';
+
 
 // How often the Ride Requests screen re-checks for new requests (ms).
 export const REQUESTS_POLL_INTERVAL_MS = 10000;
