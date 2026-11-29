@@ -183,12 +183,7 @@ export default function DashboardLayout() {
           />
 
           {/* Hidden screen - still navigable */}
-          <Tabs.Screen
-            name="Rideinfoscreen"
-            options={{
-              href: null,
-            }}
-          />
+          
         </Tabs>
       </AuthGate>
     </AuthProvider>
