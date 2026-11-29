@@ -1,5 +1,5 @@
 // =============================================================================
-// ReasonModal - popup asking for an optional reason (used for Reject).
+// ReasonModal - popup asking for an optional reason (used for Reject / Cancel).
 //
 // Why not Alert.prompt? It only works on iOS. A Modal + TextInput works on
 // both Android and iOS.
@@ -21,6 +21,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
+
+import { colors as C } from '../../theme/colors';
+import { withAlpha, R, SP } from './bookingUi';
 
 // Quick-pick reasons so the driver doesn't have to type.
 const QUICK_REASONS = ['Car is full', 'Pickup point too far', 'Route changed'];
@@ -41,8 +45,15 @@ export default function ReasonModal({ visible, title, confirmLabel, loading, onC
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <View style={styles.box}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>Reason (optional) - the passenger will see this.</Text>
+          <View style={styles.titleRow}>
+            <View style={styles.titleIcon}>
+              <Icon name="message-alert-outline" size={22} color={C.danger} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>{title}</Text>
+              <Text style={styles.subtitle}>Reason (optional) - the passenger will see this.</Text>
+            </View>
+          </View>
 
           <View style={styles.chips}>
             {QUICK_REASONS.map((text) => (
@@ -60,6 +71,7 @@ export default function ReasonModal({ visible, title, confirmLabel, loading, onC
             value={reason}
             onChangeText={setReason}
             placeholder="Type a reason..."
+            placeholderTextColor={C.textMuted}
             maxLength={500} // same limit as the backend validator
             multiline
             style={styles.input}
@@ -75,7 +87,7 @@ export default function ReasonModal({ visible, title, confirmLabel, loading, onC
               style={[styles.dangerBtn, loading && styles.disabled]}
             >
               {loading ? (
-                <ActivityIndicator color="#fff" />
+                <ActivityIndicator color={C.white} />
               ) : (
                 <Text style={styles.dangerText}>{confirmLabel}</Text>
               )}
@@ -88,35 +100,61 @@ export default function ReasonModal({ visible, title, confirmLabel, loading, onC
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 24 },
-  box: { backgroundColor: '#fff', borderRadius: 16, padding: 20 },
-  title: { fontSize: 18, fontWeight: '700', color: '#111' },
-  subtitle: { fontSize: 13, color: '#666', marginTop: 4 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  chip: { borderWidth: 1, borderColor: '#DDD', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  chipSelected: { backgroundColor: '#111', borderColor: '#111' },
-  chipText: { fontSize: 13, color: '#333' },
-  chipTextSelected: { color: '#fff' },
+  backdrop: {
+    flex: 1,
+    backgroundColor: withAlpha(C.secondary, 0.55),
+    justifyContent: 'center',
+    padding: SP.xxl,
+  },
+  box: { backgroundColor: C.surface, borderRadius: R.lg, padding: SP.xl },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  titleIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: R.sm,
+    backgroundColor: C.dangerSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: SP.md,
+  },
+  title: { fontSize: 18, fontWeight: '800', color: C.secondary },
+  subtitle: { fontSize: 13, color: C.textMuted, marginTop: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SP.lg },
+  chip: {
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.background,
+    borderRadius: R.pill,
+    paddingHorizontal: SP.md,
+    paddingVertical: 7,
+    marginRight: SP.sm,
+    marginBottom: SP.sm,
+  },
+  chipSelected: { backgroundColor: C.primary, borderColor: C.primary },
+  chipText: { fontSize: 13, fontWeight: '600', color: C.text },
+  chipTextSelected: { color: C.white },
   input: {
     borderWidth: 1,
-    borderColor: '#DDD',
-    borderRadius: 10,
-    padding: 12,
-    minHeight: 80,
-    marginTop: 12,
+    borderColor: C.border,
+    backgroundColor: C.background,
+    borderRadius: R.sm,
+    padding: SP.md,
+    minHeight: 84,
+    marginTop: SP.xs,
+    color: C.text,
     textAlignVertical: 'top', // Android: start text at the top
   },
-  actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 16 },
-  secondaryBtn: { paddingHorizontal: 16, paddingVertical: 12 },
-  secondaryText: { fontSize: 15, color: '#333', fontWeight: '600' },
+  actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: SP.lg },
+  secondaryBtn: { paddingHorizontal: SP.lg, paddingVertical: SP.md, marginRight: SP.sm },
+  secondaryText: { fontSize: 15, color: C.secondary, fontWeight: '700' },
   dangerBtn: {
-    backgroundColor: '#B42318',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    minWidth: 100,
+    backgroundColor: C.danger,
+    borderRadius: R.sm,
+    paddingHorizontal: SP.xl,
+    paddingVertical: SP.md,
+    minWidth: 110,
     alignItems: 'center',
   },
-  dangerText: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  dangerText: { color: C.white, fontSize: 15, fontWeight: '800' },
   disabled: { opacity: 0.6 },
 });
