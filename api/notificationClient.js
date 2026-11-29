@@ -6,7 +6,7 @@ import { TOKEN_KEY } from './client';
 
 // Notification Service - Port 4003
 export const NOTIFICATION_BASE_URL =
-  'http://localhost:4003';
+  'http://192.168.8.159:4003';
 
 const notificationClient = axios.create({
   baseURL: NOTIFICATION_BASE_URL,

@@ -22,7 +22,8 @@ const index = () => {
       <Link href={'/Vehicle'} > vehical more details  </Link>
 
 
-     <Link href={'/notifications'} > notifications4  </Link>
+     <Link href={'/notifications_old'} > notifications4  </Link>
+     <Link href={'/notifications'} > notifications new  </Link>
 
 
      

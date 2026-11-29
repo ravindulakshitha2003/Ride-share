@@ -59,6 +59,7 @@ export default function BookingRequestsScreen() {
     try {
       const data = await getIncomingRequests({ status: 'PENDING' });
       setRequests(data);
+      console.log(data)
       setError(null);
     } catch (err) {
       // During silent background polls, keep showing the old list and only

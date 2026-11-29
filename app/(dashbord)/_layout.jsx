@@ -85,8 +85,37 @@ export default function DashboardLayout() {
           />
 
           {/* Notifications */}
-          <Tabs.Screen
+          {/* <Tabs.Screen
             name="notifications"
+            options={{
+              title: 'Alerts',
+              tabBarIcon: ({ focused, color }) => (
+                <Ionicons
+                  name={
+                    focused
+                      ? 'notifications'
+                      : 'notifications-outline'
+                  }
+                  size={25}
+                  color={color}
+                />
+              ),
+              // tabBarBadge:
+              //   unreadCount > 0
+              //     ? unreadCount > 99
+              //       ? '99+'
+              //       : unreadCount
+              //     : undefined,
+              // tabBarBadgeStyle: {
+              //   backgroundColor: colors.error,
+              //   color: colors.white,
+              //   fontSize: 10,
+              //   fontWeight: '700',
+              // },
+            }}
+          /> */}
+            <Tabs.Screen
+            name="NotificationScreen"
             options={{
               title: 'Alerts',
               tabBarIcon: ({ focused, color }) => (
