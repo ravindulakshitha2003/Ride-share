@@ -194,3 +194,23 @@ export function completeBooking(bookingId) {
     method: 'PATCH',
   });
 }
+
+
+export async function getPassengerBookingById(bookingId) {
+  if (!bookingId) {
+    throw new ApiError('bookingId is required.', 400, 'MISSING_BOOKING_ID');
+  }
+
+  const rows = await getAllPassengerRequests();
+  const list = Array.isArray(rows) ? rows : [];
+
+  const row = list.find(
+    (item) => String(item.booking_id ?? item.bookingId) === String(bookingId),
+  );
+
+  if (!row) {
+    throw new ApiError('This booking could not be found.', 404, 'BOOKING_NOT_FOUND');
+  }
+
+  return row;
+}
