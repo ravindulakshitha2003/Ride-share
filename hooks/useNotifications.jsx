@@ -8,7 +8,7 @@ import {
   markAllNotificationsAsRead,
 } from '../services/notificationService';
 
-export function useNotifications() {
+export function useNotifications(pollInterval = 12000) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
@@ -25,18 +25,18 @@ export function useNotifications() {
     totalPages: 0,
   });
 
-  // Fetch notifications and unread count
+  // Fetch the first page of notifications and unread count.
   const loadNotifications = useCallback(async () => {
     try {
       setError(null);
 
-      const [notificationResult, countResult] =
-        await Promise.all([
-          fetchNotifications(1, 20),
-          fetchUnreadCount(),
-        ]);
+      const [notificationResult, countResult] = await Promise.all([
+        fetchNotifications(1, 20),
+        fetchUnreadCount(),
+      ]);
 
       setNotifications(notificationResult.notifications || []);
+
       setPagination(
         notificationResult.pagination || {
           page: 1,
@@ -46,7 +46,7 @@ export function useNotifications() {
         }
       );
 
-      setUnreadCount(countResult);
+      setUnreadCount(Number(countResult) || 0);
     } catch (err) {
       console.error(
         'Notification loading failed:',
@@ -55,19 +55,32 @@ export function useNotifications() {
 
       setError(
         err.response?.data?.message ||
-        'Unable to load notifications. Please try again.'
+          'Unable to load notifications. Please try again.'
       );
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Initial loading
+  // Initial loading.
   useEffect(() => {
     loadNotifications();
   }, [loadNotifications]);
 
-  // Pull-to-refresh
+  // Automatically refresh notifications.
+  useEffect(() => {
+    if (!pollInterval || pollInterval <= 0) {
+      return undefined;
+    }
+
+    const intervalId = setInterval(() => {
+      loadNotifications();
+    }, pollInterval);
+
+    return () => clearInterval(intervalId);
+  }, [loadNotifications, pollInterval]);
+
+  // Pull-to-refresh.
   const refreshNotifications = useCallback(async () => {
     setRefreshing(true);
 
@@ -78,7 +91,7 @@ export function useNotifications() {
     }
   }, [loadNotifications]);
 
-  // Load next page
+  // Load the next page.
   const loadMoreNotifications = useCallback(async () => {
     if (
       loadingMore ||
@@ -107,51 +120,61 @@ export function useNotifications() {
         return [...previous, ...newItems];
       });
 
-      setPagination(result.pagination);
+      if (result.pagination) {
+        setPagination(result.pagination);
+      }
     } catch (err) {
-      console.error('Loading more notifications failed:', err.message);
+      console.error(
+        'Loading more notifications failed:',
+        err.response?.data || err.message
+      );
     } finally {
       setLoadingMore(false);
     }
   }, [loadingMore, loading, pagination]);
 
-  // Mark one notification as read
-  const markRead = useCallback(async (notificationId) => {
-    const notification = notifications.find(
-      (item) => item._id === notificationId
-    );
+  // Mark one notification as read.
+  const markRead = useCallback(
+    async (notificationId) => {
+      const notification = notifications.find(
+        (item) => item._id === notificationId
+      );
 
-    if (!notification || notification.readAt) {
+      if (!notification || notification.readAt) {
+        return;
+      }
+
+      try {
+        await markNotificationAsRead(notificationId);
+
+        const readAt = new Date().toISOString();
+
+        setNotifications((previous) =>
+          previous.map((item) =>
+            item._id === notificationId
+              ? { ...item, readAt }
+              : item
+          )
+        );
+
+        setUnreadCount((previous) => Math.max(0, previous - 1));
+      } catch (err) {
+        console.error(
+          'Mark notification as read failed:',
+          err.response?.data || err.message
+        );
+
+        throw err;
+      }
+    },
+    [notifications]
+  );
+
+  // Mark all notifications as read.
+  const markAllRead = useCallback(async () => {
+    if (unreadCount === 0) {
       return;
     }
-
-    try {
-      await markNotificationAsRead(notificationId);
-
-      const readAt = new Date().toISOString();
-
-      setNotifications((previous) =>
-        previous.map((item) =>
-          item._id === notificationId
-            ? { ...item, readAt }
-            : item
-        )
-      );
-
-      setUnreadCount((previous) => Math.max(0, previous - 1));
-    } catch (err) {
-      console.error(
-        'Mark notification as read failed:',
-        err.response?.data || err.message
-      );
-
-      throw err;
-    }
-  }, [notifications]);
-
-  // Mark all notifications as read
-  const markAllRead = useCallback(async () => {
-    if (unreadCount === 0) return;
 
     try {
       await markAllNotificationsAsRead();
@@ -191,7 +214,13 @@ export function useNotifications() {
     refreshNotifications,
     loadMoreNotifications,
 
+    // Original function names.
     markRead,
     markAllRead,
+
+    // Names expected by NotificationScreen.
+    refresh: refreshNotifications,
+    markAsRead: markRead,
+    markAllAsRead: markAllRead,
   };
 }
