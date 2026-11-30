@@ -6,6 +6,7 @@
 //
 // Props:
 //   visible, title, confirmLabel, loading
+//   subtitle, quickReasons (optional - defaults are for the driver)
 //   onConfirm(reasonText)   onCancel()
 // =============================================================================
 
@@ -26,10 +27,19 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { colors as C } from '../../theme/colors';
 import { withAlpha, R, SP } from './bookingUi';
 
-// Quick-pick reasons so the driver doesn't have to type.
+// Default quick-pick reasons (driver). Pass `quickReasons` to override.
 const QUICK_REASONS = ['Car is full', 'Pickup point too far', 'Route changed'];
 
-export default function ReasonModal({ visible, title, confirmLabel, loading, onConfirm, onCancel }) {
+export default function ReasonModal({
+  visible,
+  title,
+  confirmLabel,
+  loading,
+  subtitle = 'Reason (optional) - the passenger will see this.',
+  quickReasons = QUICK_REASONS,
+  onConfirm,
+  onCancel,
+}) {
   const [reason, setReason] = useState('');
 
   // Clear the text every time the modal opens.
@@ -51,12 +61,12 @@ export default function ReasonModal({ visible, title, confirmLabel, loading, onC
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{title}</Text>
-              <Text style={styles.subtitle}>Reason (optional) - the passenger will see this.</Text>
+              <Text style={styles.subtitle}>{subtitle}</Text>
             </View>
           </View>
 
           <View style={styles.chips}>
-            {QUICK_REASONS.map((text) => (
+            {quickReasons.map((text) => (
               <Pressable
                 key={text}
                 onPress={() => setReason(text)}

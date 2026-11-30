@@ -56,7 +56,7 @@ export default function DashboardLayout() {
         >
           {/* My Rides */}
           <Tabs.Screen
-            name="rideDetailsScreen"
+            name="MyRequestsScreen"
             options={{
               title: 'My Rides',
               tabBarIcon: ({ focused, color }) => (

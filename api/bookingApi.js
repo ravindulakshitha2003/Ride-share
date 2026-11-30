@@ -5,6 +5,13 @@ import { API_BASE_URL } from '../config/bookingConfig';
 
 const BOOKINGS_URL = `${API_BASE_URL}/bookings`;
 const TIMEOUT_MS = 10000;
+/**
+ * Passenger cancels their own booking.
+ * Backend: POST /api/v1/bookings/:bookingId/cancel   body: { reason? }
+ *
+ * @param {string} bookingId
+ * @param {string} [reason] optional, the backend stores null when it is missing
+ */
 
 // ---------------------------------------------------------------------------
 // Custom API error
@@ -115,6 +122,29 @@ export function getIncomingRequests({
 
   return request(`/driver/requests?${params.toString()}`);
 }
+
+export function getAllPassengerRequests() {
+  return request('/bookings/passenger');
+}
+
+
+export function cancelBookingAsPassenger(bookingId, reason) {
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError('bookingId is required to cancel a booking.', 400, 'MISSING_BOOKING_ID'),
+    );
+  }
+
+  const trimmed = typeof reason === 'string' ? reason.trim() : '';
+
+  return request(`/${encodeURIComponent(bookingId)}/cancel`, {
+    method: 'PATCH',
+    body: { reason: trimmed || null },
+  });
+}
+
+
+
 
 // ---------------------------------------------------------------------------
 // D2 - Get booking details
