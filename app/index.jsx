@@ -25,6 +25,13 @@ const index = () => {
      <Link href={'/notifications_old'} > notifications4  </Link>
      <Link href={'/notifications'} > notifications new  </Link>
 
+           {/* TEMP: Ratings & reviews test links */}
+      <Link href={'/reviews'} > My reviews  </Link>
+      <Link href={'/reviews?tab=written'} > Reviews I wrote  </Link>
+      <Link href={'/write-review?bookingId=bk-1'} > Write review  </Link>
+      <Link href={'/write-review?bookingId=bk-w1'} > Edit review  </Link>
+      <Link href={'/write-review?bookingId=pending-1'} > Review not allowed  </Link>
+
 
      
 
