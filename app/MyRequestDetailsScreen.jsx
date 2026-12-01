@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import StatusBadge from '../components/booking/StatusBadge';
 import CancelBookingModal from '../components/booking/CancelBookingModal';
+import RateTripBar from '../components/review/RateTripBar';
 import {
   MAX_W,
   PressScale,
@@ -164,7 +165,7 @@ export default function MyRequestDetailsScreen() {
       {background}
 
       <ScrollView
-        contentContainerStyle={[styles.content, showCancel && { paddingBottom: SP.xxxl }]}
+        contentContainerStyle={[styles.content, (showCancel || booking.status === 'COMPLETED') && { paddingBottom: SP.xxxl }]}
         showsVerticalScrollIndicator={false}
       >
         {/* Summary */}
@@ -314,6 +315,9 @@ export default function MyRequestDetailsScreen() {
           </Pressable>
         </View>
       ) : null}
+
+      {/* Rate the trip (only after it is COMPLETED) */}
+      {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId} /> : null}
 
       <CancelBookingModal cancel={cancel} />
     </LinearGradient>

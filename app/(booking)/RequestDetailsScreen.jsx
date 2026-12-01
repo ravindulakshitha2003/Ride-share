@@ -40,6 +40,7 @@ import {
 } from '../../components/booking/bookingUi';
 import { colors as C } from '../../theme/colors';
 import ReasonModal from '../../components/booking/ReasonModal';
+import RateTripBar from '../../components/review/RateTripBar';
 
 import {
   acceptRequest,
@@ -617,6 +618,10 @@ export default function RequestDetailsScreen() {
           ) : null}
         </View>
       ) : null}
+
+      
+      {/* Rate the passenger (only after the trip is COMPLETED) */}
+      {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId ?? bookingId} /> : null}
 
       {/* Reject / cancel reason modal */}
       <ReasonModal

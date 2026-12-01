@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
 import useAuth from '../../hooks/useAuth';
+import MyReviewsLink from '../../components/review/MyReviewsLink';
 
 const C = {
   primary: '#5B4BDB',
@@ -291,6 +292,9 @@ export default function Profile() {
                 last
               />
             </View>
+
+            {/* Ratings & reviews */}
+            <MyReviewsLink />
 
             <View style={styles.accountNote}>
               <Icon
