@@ -153,6 +153,16 @@ const api = {
   },
 };
 
+const LORRY_MAKES = {
+  Isuzu: ['NQR', 'NPR', 'ELF', 'F-Series'],
+  Tata: ['LPT', 'LPK', 'Ace', 'Ultra'],
+  'Mitsubishi Fuso': ['Canter', 'Fighter', 'Super Great'],
+  'Ashok Leyland': ['Dost', 'Partner', 'Ecomet', 'Boss'],
+  Hino: ['Dutro', 'Ranger', '500 Series'],
+  Eicher: ['Pro 2049', 'Pro 3015', 'Pro 6028'],
+  'UD Trucks': ['Quester', 'Croner'],
+};
+
 const MAKES = {
   Toyota: ['Axio', 'Aqua', 'Prius', 'HiAce', 'Corolla', 'Land Cruiser'],
   Honda: ['Civic', 'Fit', 'Vezel', 'CR-V'],
@@ -178,6 +188,13 @@ const initialForm = {
   year: CURRENT_YEAR,
   plateNo: '',
   crNumber: '',
+  lorryCategory: '',
+  bodyType: '',
+  overallHeight: '',
+  cargoLength: '',
+  cargoWidth: '',
+  cargoHeight: '',
+  maxLoadCapacity: '',
   seats: 4,
   hasAC: true,
   luggage: 'Available',
@@ -204,16 +221,31 @@ function validateStep(step, f) {
   const e = {};
   if (step === 1 && !f.type) e.type = 'Choose a vehicle type';
   if (step === 2) {
-    if (!f.make.trim()) e.make = 'Enter the brand';
-    if (!f.model.trim()) e.model = 'Enter the model';
+    if (f.type === 'Lorry') {
+      if (!f.lorryCategory) e.lorryCategory = 'Choose a lorry category';
+      if (!f.bodyType) e.bodyType = 'Choose a cargo body type';
+      if (!f.make.trim()) e.make = 'Enter the manufacturer';
+    } else {
+      if (!f.make.trim()) e.make = 'Enter the brand';
+      if (!f.model.trim()) e.model = 'Enter the model';
+      if (!Number.isInteger(Number(f.year)) || Number(f.year) < MIN_YEAR || Number(f.year) > CURRENT_YEAR) e.year = `Year must be ${MIN_YEAR} to ${CURRENT_YEAR}`;
+    }
     if (!f.colour) e.colour = 'Pick a colour';
     else if (f.colour === 'Other' && !f.colourOther.trim()) e.colour = 'Type the colour name';
-    if (!Number.isInteger(Number(f.year)) || Number(f.year) < MIN_YEAR || Number(f.year) > CURRENT_YEAR) e.year = `Year must be ${MIN_YEAR} to ${CURRENT_YEAR}`;
   }
   if (step === 3) {
     if (!f.plateNo.trim()) e.plateNo = 'Enter the plate number';
     if (!f.crNumber.trim()) e.crNumber = 'Enter the CR number';
-    if (!Number.isInteger(Number(f.seats)) || Number(f.seats) < 1 || Number(f.seats) > 14) e.seats = 'Seats must be 1 to 14';
+    if (f.type === 'Lorry') {
+      const positive = (value) => value.trim() !== '' && Number.isFinite(Number(value)) && Number(value) > 0;
+      if (!positive(f.overallHeight)) e.overallHeight = 'Enter a valid overall vehicle height';
+      if (!positive(f.cargoLength)) e.cargoLength = 'Enter a valid cargo length';
+      if (!positive(f.cargoWidth)) e.cargoWidth = 'Enter a valid cargo width';
+      if (!positive(f.cargoHeight)) e.cargoHeight = 'Enter a valid cargo height';
+      if (!positive(f.maxLoadCapacity)) e.maxLoadCapacity = 'Enter a valid maximum load capacity';
+    } else if (!Number.isInteger(Number(f.seats)) || Number(f.seats) < 1 || Number(f.seats) > 14) {
+      e.seats = 'Seats must be 1 to 14';
+    }
   }
   if (step === 4) {
     if (!f.revenueLicenceExpiry) e.revenueLicenceExpiry = 'Select the revenue licence expiry date';
@@ -338,7 +370,7 @@ function OptionCard({ label, icon, selected, onPress }) {
   );
 }
 
-function Field({ label, value, onChangeText, placeholder, error, autoCapitalize, maxLength, right, a11yHint }) {
+function Field({ label, value, onChangeText, placeholder, error, autoCapitalize, maxLength, right, a11yHint, keyboardType = 'default' }) {
   const [focus, setFocus] = useState(false);
   const showErr = !!error && String(value || '').length > 0;
   return (
@@ -354,6 +386,7 @@ function Field({ label, value, onChangeText, placeholder, error, autoCapitalize,
           onBlur={() => setFocus(false)}
           autoCapitalize={autoCapitalize || 'words'}
           maxLength={maxLength}
+          keyboardType={keyboardType}
           style={S.inputText}
           accessibilityLabel={label}
           accessibilityHint={a11yHint}
@@ -597,6 +630,7 @@ const TYPES = [
   { label: 'Van', icon: 'van-utility' },
   { label: 'SUV', icon: 'car-estate' },
   { label: 'Other', icon: 'car-multiple' },
+  { label: 'Lorry', icon: 'truck' },
 ];
 
 function Step1Type({ form, set, errors }) {
@@ -614,39 +648,23 @@ function Step1Type({ form, set, errors }) {
           />
         ))}
       </View>
-
-      <View style={S.lorrySection}>
-        <View style={S.lorrySectionHeading}>
-          <Text style={S.lorrySectionTitle}>Add Lorry</Text>
-          <Text style={S.lorryComingSoon}>Coming soon</Text>
-        </View>
-        <View style={S.lorryDisplayCard} accessibilityLabel="Add Lorry, coming soon">
-          <View style={S.lorryIconWrap}>
-            <Icon name="truck" size={30} color={C.textMuted} />
-          </View>
-          <View style={S.vehicleTypeCopy}>
-            <Text style={S.vehicleTypeTitle}>Lorry</Text>
-            <Text style={S.vehicleTypeHint}>Heavy goods vehicle</Text>
-          </View>
-          <Icon name="lock-outline" size={17} color={C.textMuted} />
-        </View>
-      </View>
-
       <Needed errors={errors} />
     </>
   );
 }
 
 function Step2Details({ form, set, errors }) {
+  const isLorry = form.type === 'Lorry';
+  const sourceMakes = isLorry ? LORRY_MAKES : MAKES;
   const makeSuggestions = useMemo(() => {
     const q = form.make.trim().toLowerCase();
-    return Object.keys(MAKES)
+    return Object.keys(sourceMakes)
       .filter((m) => (q ? m.toLowerCase().includes(q) : true) && m.toLowerCase() !== q)
       .slice(0, 8);
-  }, [form.make]);
-  const knownMake = Object.keys(MAKES).find((m) => m.toLowerCase() === form.make.trim().toLowerCase());
-  const modelSuggestions = knownMake
-    ? MAKES[knownMake].filter((m) => m.toLowerCase() !== form.model.trim().toLowerCase())
+  }, [form.make, isLorry]);
+  const knownMake = Object.keys(sourceMakes).find((m) => m.toLowerCase() === form.make.trim().toLowerCase());
+  const modelSuggestions = knownMake && !isLorry
+    ? sourceMakes[knownMake].filter((m) => m.toLowerCase() !== form.model.trim().toLowerCase())
     : [];
   const years = useMemo(() => {
     const a = [];
@@ -656,25 +674,61 @@ function Step2Details({ form, set, errors }) {
 
   return (
     <>
-      <StepHeader title="Tell us about it" subtitle="Make, model, colour and year." />
-      <Card>
-        <Field label="Make" value={form.make} onChangeText={(t) => set({ make: t })} placeholder="e.g. Toyota" error={errors.make} />
-        {makeSuggestions.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.chipScroll} keyboardShouldPersistTaps="handled">
-            {makeSuggestions.map((m) => (
-              <Chip key={m} label={m} onPress={() => set({ make: m, model: '' })} small />
-            ))}
-          </ScrollView>
-        )}
-        <Field label="Model" value={form.model} onChangeText={(t) => set({ model: t })} placeholder="e.g. Axio" error={errors.model} />
-        {modelSuggestions.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.chipScroll} keyboardShouldPersistTaps="handled">
-            {modelSuggestions.map((m) => (
-              <Chip key={m} label={m} onPress={() => set({ model: m })} small />
-            ))}
-          </ScrollView>
-        )}
-      </Card>
+      <StepHeader
+        title={isLorry ? 'Tell us about your lorry' : 'Tell us about it'}
+        subtitle={isLorry ? 'Select the lorry category and body type, then enter its details.' : 'Make, model, colour and year.'}
+      />
+      {isLorry ? (
+        <>
+          <Card>
+            <Text style={S.label}>Lorry category</Text>
+            <View style={S.chipWrap}>
+              {['Pickup', 'Light Lorry', 'Medium Lorry', 'Heavy Lorry'].map((item) => (
+                <Chip key={item} label={item} selected={form.lorryCategory === item} onPress={() => set({ lorryCategory: item })} small />
+              ))}
+            </View>
+            {errors.lorryCategory ? <Text style={S.error}>{errors.lorryCategory}</Text> : null}
+            <View style={{ marginTop: SP.lg }}>
+              <Text style={S.label}>Cargo body type</Text>
+              <View style={S.chipWrap}>
+                {['Covered', 'Open', 'Container', 'Refrigerated', 'Flatbed'].map((item) => (
+                  <Chip key={item} label={item} selected={form.bodyType === item} onPress={() => set({ bodyType: item })} small />
+                ))}
+              </View>
+              {errors.bodyType ? <Text style={S.error}>{errors.bodyType}</Text> : null}
+            </View>
+          </Card>
+          <Card style={{ marginTop: SP.lg }}>
+            <Field label="Make" value={form.make} onChangeText={(t) => set({ make: t })} placeholder="e.g. Isuzu" error={errors.make} />
+            {makeSuggestions.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.chipScroll} keyboardShouldPersistTaps="handled">
+                {makeSuggestions.map((m) => (
+                  <Chip key={m} label={m} onPress={() => set({ make: m })} small />
+                ))}
+              </ScrollView>
+            )}
+          </Card>
+        </>
+      ) : (
+        <Card>
+          <Field label="Make" value={form.make} onChangeText={(t) => set({ make: t })} placeholder="e.g. Toyota" error={errors.make} />
+          {makeSuggestions.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.chipScroll} keyboardShouldPersistTaps="handled">
+              {makeSuggestions.map((m) => (
+                <Chip key={m} label={m} onPress={() => set({ make: m, model: '' })} small />
+              ))}
+            </ScrollView>
+          )}
+          <Field label="Model" value={form.model} onChangeText={(t) => set({ model: t })} placeholder="e.g. Axio" error={errors.model} />
+          {modelSuggestions.length > 0 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={S.chipScroll} keyboardShouldPersistTaps="handled">
+              {modelSuggestions.map((m) => (
+                <Chip key={m} label={m} onPress={() => set({ model: m })} small />
+              ))}
+            </ScrollView>
+          )}
+        </Card>
+      )}
 
       <Card style={{ marginTop: SP.lg }}>
         <Text style={S.label}>Colour</Text>
@@ -684,16 +738,20 @@ function Step2Details({ form, set, errors }) {
             <Field label="Colour name" value={form.colourOther} onChangeText={(t) => set({ colourOther: t })} placeholder="e.g. Maroon" />
           </View>
         )}
+        {errors.colour ? <Text style={S.error}>{errors.colour}</Text> : null}
       </Card>
 
-      <Card style={{ marginTop: SP.lg }}>
-        <Text style={S.label}>Year</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          {years.map((y) => (
-            <Chip key={y} label={String(y)} selected={form.year === y} onPress={() => set({ year: y })} />
-          ))}
-        </ScrollView>
-      </Card>
+      {!isLorry ? (
+        <Card style={{ marginTop: SP.lg }}>
+          <Text style={S.label}>Year</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {years.map((y) => (
+              <Chip key={y} label={String(y)} selected={form.year === y} onPress={() => set({ year: y })} />
+            ))}
+          </ScrollView>
+          {errors.year ? <Text style={S.error}>{errors.year}</Text> : null}
+        </Card>
+      ) : null}
       <Needed errors={errors} />
     </>
   );
@@ -701,34 +759,59 @@ function Step2Details({ form, set, errors }) {
 
 
 function Step3PlateComfort({ form, set, errors, submitError }) {
+  const isLorry = form.type === 'Lorry';
   return (
     <>
-      <StepHeader title="Registration and comfort" subtitle="Add the registration details and passenger features." />
+      <StepHeader
+        title={isLorry ? 'Registration and load capacity' : 'Registration and comfort'}
+        subtitle={isLorry ? 'Add registration details and lorry dimensions.' : 'Add the registration details and passenger features.'}
+      />
       <Card>
         <Field label="Plate number" value={form.plateNo} onChangeText={(t) => set({ plateNo: t.toUpperCase().replace(/\s+/g, '') })} placeholder="e.g. ABC1234" autoCapitalize="characters" maxLength={12} error={errors.plateNo} />
         <Field label="CR number" value={form.crNumber} onChangeText={(t) => set({ crNumber: t.trimStart() })} placeholder="Enter the CR number" autoCapitalize="characters" maxLength={40} error={errors.crNumber} />
         {submitError ? <Text style={S.error}>{submitError}</Text> : null}
       </Card>
-      <Card style={{ marginTop: SP.lg }}>
-        <Text style={S.label}>Passenger seats</Text>
-        <SeatStepper value={Number(form.seats)} onChange={(n) => set({ seats: n })} />
-      </Card>
-      <Card style={{ marginTop: SP.lg }}>
-        <View style={[S.row, { justifyContent: 'space-between' }]}>
-          <View style={S.row}>
-            <View style={S.iconTile}><Icon name="snowflake" size={24} color={C.primary} /></View>
-            <View style={{ marginLeft: SP.md }}>
-              <Text style={S.rowTitle}>Air conditioning</Text>
-              <Text style={S.muted}>{form.hasAC ? 'Available' : 'Not available'}</Text>
+      {isLorry ? (
+        <>
+          <Card style={{ marginTop: SP.lg }}>
+            <Text style={S.label}>Overall vehicle height (m)</Text>
+            <Field label="" value={form.overallHeight} onChangeText={(v) => set({ overallHeight: v.replace(',', '.') })} placeholder="e.g. 3.5" keyboardType="decimal-pad" error={errors.overallHeight} />
+          </Card>
+          <Card style={{ marginTop: SP.lg }}>
+            <Text style={S.label}>Cargo compartment dimensions (m)</Text>
+            <Field label="Length (m)" value={form.cargoLength} onChangeText={(v) => set({ cargoLength: v.replace(',', '.') })} placeholder="e.g. 6.0" keyboardType="decimal-pad" error={errors.cargoLength} />
+            <Field label="Width (m)" value={form.cargoWidth} onChangeText={(v) => set({ cargoWidth: v.replace(',', '.') })} placeholder="e.g. 2.4" keyboardType="decimal-pad" error={errors.cargoWidth} />
+            <Field label="Internal height (m)" value={form.cargoHeight} onChangeText={(v) => set({ cargoHeight: v.replace(',', '.') })} placeholder="e.g. 2.2" keyboardType="decimal-pad" error={errors.cargoHeight} />
+          </Card>
+          <Card style={{ marginTop: SP.lg }}>
+            <Field label="Maximum load capacity (kg)" value={form.maxLoadCapacity} onChangeText={(v) => set({ maxLoadCapacity: v.replace(/[^0-9.]/g, '') })} placeholder="e.g. 5000" keyboardType="decimal-pad" error={errors.maxLoadCapacity} />
+            <Text style={S.muted}>Enter the maximum permitted cargo payload, not the total vehicle weight.</Text>
+          </Card>
+        </>
+      ) : (
+        <>
+          <Card style={{ marginTop: SP.lg }}>
+            <Text style={S.label}>Passenger seats</Text>
+            <SeatStepper value={Number(form.seats)} onChange={(n) => set({ seats: n })} />
+          </Card>
+          <Card style={{ marginTop: SP.lg }}>
+            <View style={[S.row, { justifyContent: 'space-between' }]}>
+              <View style={S.row}>
+                <View style={S.iconTile}><Icon name="snowflake" size={24} color={C.primary} /></View>
+                <View style={{ marginLeft: SP.md }}>
+                  <Text style={S.rowTitle}>Air conditioning</Text>
+                  <Text style={S.muted}>{form.hasAC ? 'Available' : 'Not available'}</Text>
+                </View>
+              </View>
+              <Toggle value={form.hasAC} onChange={(v) => set({ hasAC: v })} label="Air conditioning" />
             </View>
-          </View>
-          <Toggle value={form.hasAC} onChange={(v) => set({ hasAC: v })} label="Air conditioning" />
-        </View>
-      </Card>
-      <Card style={{ marginTop: SP.lg }}>
-        <Text style={S.label}>Luggage space</Text>
-        <Segmented options={['Available', 'Limited', 'Unavailable']} value={form.luggage} onChange={(v) => set({ luggage: v })} />
-      </Card>
+          </Card>
+          <Card style={{ marginTop: SP.lg }}>
+            <Text style={S.label}>Luggage space</Text>
+            <Segmented options={['Available', 'Limited', 'Unavailable']} value={form.luggage} onChange={(v) => set({ luggage: v })} />
+          </Card>
+        </>
+      )}
       <Needed errors={errors} />
     </>
   );
@@ -838,15 +921,43 @@ const KV = ({ k, v }) => (
 
 function Step6Review({ form, goEdit, submitError }) {
   const colour = form.colour === 'Other' ? form.colourOther : form.colour;
+  const isLorry = form.type === 'Lorry';
   return (
     <>
       <StepHeader title="Review and submit" subtitle="Check your vehicle details before submitting." />
-      <ReviewSection title="Type" icon="car-info" onEdit={() => goEdit(1)}><KV k="Vehicle type" v={form.type} /></ReviewSection>
-      <ReviewSection title="Details" icon="card-text-outline" onEdit={() => goEdit(2)}>
-        <KV k="Brand" v={form.make} /><KV k="Model" v={form.model} /><KV k="Colour" v={colour} /><KV k="Year" v={String(form.year)} />
+      <ReviewSection title="Type" icon={isLorry ? 'truck' : 'car-info'} onEdit={() => goEdit(1)}>
+        <KV k="Vehicle type" v={form.type} />
       </ReviewSection>
-      <ReviewSection title="Registration and comfort" icon="license" onEdit={() => goEdit(3)}>
-        <KV k="Plate number" v={form.plateNo} /><KV k="CR number" v={form.crNumber} /><KV k="Passenger seats" v={String(form.seats)} /><KV k="Air conditioning" v={form.hasAC ? 'Yes' : 'No'} /><KV k="Luggage space" v={form.luggage} />
+      <ReviewSection title="Details" icon="card-text-outline" onEdit={() => goEdit(2)}>
+        {isLorry ? (
+          <>
+            <KV k="Lorry category" v={form.lorryCategory} />
+            <KV k="Cargo body type" v={form.bodyType} />
+            <KV k="Make" v={form.make} />
+            <KV k="Colour" v={colour} />
+          </>
+        ) : (
+          <>
+            <KV k="Brand" v={form.make} /><KV k="Model" v={form.model} /><KV k="Colour" v={colour} /><KV k="Year" v={String(form.year)} />
+          </>
+        )}
+      </ReviewSection>
+      <ReviewSection title={isLorry ? 'Registration and load capacity' : 'Registration and comfort'} icon="license" onEdit={() => goEdit(3)}>
+        <KV k="Plate number" v={form.plateNo} />
+        <KV k="CR number" v={form.crNumber} />
+        {isLorry ? (
+          <>
+            <KV k="Overall vehicle height" v={`${form.overallHeight} m`} />
+            <KV k="Cargo length" v={`${form.cargoLength} m`} />
+            <KV k="Cargo width" v={`${form.cargoWidth} m`} />
+            <KV k="Cargo internal height" v={`${form.cargoHeight} m`} />
+            <KV k="Maximum load capacity" v={`${form.maxLoadCapacity} kg`} />
+          </>
+        ) : (
+          <>
+            <KV k="Passenger seats" v={String(form.seats)} /><KV k="Air conditioning" v={form.hasAC ? 'Yes' : 'No'} /><KV k="Luggage space" v={form.luggage} />
+          </>
+        )}
       </ReviewSection>
       <ReviewSection title="Expiry dates" icon="calendar-check-outline" onEdit={() => goEdit(4)}>
         <KV k="Revenue licence" v={form.revenueLicenceExpiry} /><KV k="Insurance" v={form.insuranceExpiry} />
@@ -995,14 +1106,24 @@ function Wizard({ onCreated, onViewVehicles, onExit }) {
     const formData = new FormData();
     formData.append('vehicleType', form.type);
     formData.append('brand', form.make.trim());
-    formData.append('model', form.model.trim());
-    formData.append('year', String(form.year));
     formData.append('color', form.colour === 'Other' ? form.colourOther.trim() : form.colour);
     formData.append('plateNumber', form.plateNo.trim().toUpperCase());
     formData.append('crNumber', form.crNumber.trim());
-    formData.append('passengerSeats', String(form.seats));
-    formData.append('airConditioning', String(form.hasAC));
-    formData.append('luggageSpace', form.luggage);
+    if (form.type === 'Lorry') {
+      formData.append('lorryCategory', form.lorryCategory);
+      formData.append('bodyType', form.bodyType);
+      formData.append('overallHeightM', String(Number(form.overallHeight)));
+      formData.append('cargoLengthM', String(Number(form.cargoLength)));
+      formData.append('cargoWidthM', String(Number(form.cargoWidth)));
+      formData.append('cargoInternalHeightM', String(Number(form.cargoHeight)));
+      formData.append('maxLoadCapacityKg', String(Number(form.maxLoadCapacity)));
+    } else {
+      formData.append('model', form.model.trim());
+      formData.append('year', String(form.year));
+      formData.append('passengerSeats', String(form.seats));
+      formData.append('airConditioning', String(form.hasAC));
+      formData.append('luggageSpace', form.luggage);
+    }
     formData.append('revenueLicenceExpiry', form.revenueLicenceExpiry);
     formData.append('insuranceExpiry', form.insuranceExpiry);
     const photo = form.vehiclePhoto;
@@ -1022,10 +1143,24 @@ function Wizard({ onCreated, onViewVehicles, onExit }) {
       setDone(true);
       refreshNotifications().catch(() => {});
     } catch (e) {
-      setSubmitError(e.message || 'Something went wrong. Please try again.');
-    } finally {
-      setSubmitting(false);
-    }
+  console.log("STATUS:", e.response?.status);
+
+  console.log(
+    "BACKEND ERROR:",
+    e.response?.data
+  );
+
+  console.log("FULL ERROR:", e.message);
+
+  setSubmitError(
+    e.response?.data?.message ||
+    e.response?.data?.error ||
+    e.message ||
+    "Something went wrong."
+  );
+} finally {
+  setSubmitting(false);
+}
   };
 
   const reset = () => {
@@ -1156,6 +1291,7 @@ const S = StyleSheet.create({
   chipOn: { backgroundColor: C.tint, borderColor: C.primary },
   chipText: { fontSize: 14, color: C.text, fontWeight: '500' },
   chipScroll: { flexGrow: 0, marginTop: -SP.sm, marginBottom: SP.lg },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap' },
 
   vehicleTypeList: { gap: SP.sm },
   vehicleTypeCard: { minHeight: 72, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: R.lg, paddingHorizontal: SP.md, paddingVertical: SP.sm, borderWidth: 1.5, borderColor: C.borderSubtle, ...SHADOW },
