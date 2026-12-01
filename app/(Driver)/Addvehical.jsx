@@ -653,6 +653,38 @@ function Step1Type({ form, set, errors }) {
   );
 }
 
+function LorryOptionCard({ label, icon, selected, onPress }) {
+  return (
+    <Pressable
+      onPress={() => { tap(); onPress(); }}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={[S.lorryOption, selected && S.lorryOptionOn]}
+    >
+      <Icon name={icon} size={27} color={selected ? C.white : C.primary} />
+      <Text style={[S.lorryOptionText, selected && S.lorryOptionTextOn]} numberOfLines={2}>
+        {label}
+      </Text>
+      {selected ? (
+        <View style={S.lorryOptionCheck}>
+          <Icon name="check" size={14} color={C.primary} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function LorrySectionTitle({ icon, title }) {
+  return (
+    <View style={S.lorrySectionTitleRow}>
+      <View style={S.lorrySectionIcon}>
+        <Icon name={icon} size={22} color={C.primary} />
+      </View>
+      <Text style={S.lorrySectionTitle}>{title}</Text>
+    </View>
+  );
+}
+
 function Step2Details({ form, set, errors }) {
   const isLorry = form.type === 'Lorry';
   const sourceMakes = isLorry ? LORRY_MAKES : MAKES;
@@ -680,23 +712,44 @@ function Step2Details({ form, set, errors }) {
       />
       {isLorry ? (
         <>
-          <Card>
-            <Text style={S.label}>Lorry category</Text>
-            <View style={S.chipWrap}>
-              {['Pickup', 'Light Lorry', 'Medium Lorry', 'Heavy Lorry'].map((item) => (
-                <Chip key={item} label={item} selected={form.lorryCategory === item} onPress={() => set({ lorryCategory: item })} small />
+          <Card style={S.lorryChoiceCard}>
+            <LorrySectionTitle icon="truck-outline" title="Lorry category" />
+            <View style={S.lorryOptionsGrid}>
+              {[
+                { label: 'Pickup', icon: 'car-pickup' },
+                { label: 'Light Lorry', icon: 'truck-outline' },
+                { label: 'Medium Lorry', icon: 'truck' },
+                { label: 'Heavy Lorry', icon: 'truck-cargo-container' },
+              ].map((item) => (
+                <LorryOptionCard
+                  key={item.label}
+                  {...item}
+                  selected={form.lorryCategory === item.label}
+                  onPress={() => set({ lorryCategory: item.label })}
+                />
               ))}
             </View>
             {errors.lorryCategory ? <Text style={S.error}>{errors.lorryCategory}</Text> : null}
-            <View style={{ marginTop: SP.lg }}>
-              <Text style={S.label}>Cargo body type</Text>
-              <View style={S.chipWrap}>
-                {['Covered', 'Open', 'Container', 'Refrigerated', 'Flatbed'].map((item) => (
-                  <Chip key={item} label={item} selected={form.bodyType === item} onPress={() => set({ bodyType: item })} small />
-                ))}
-              </View>
-              {errors.bodyType ? <Text style={S.error}>{errors.bodyType}</Text> : null}
+          </Card>
+          <Card style={[S.lorryChoiceCard, { marginTop: SP.lg }]}>
+            <LorrySectionTitle icon="package-variant-closed" title="Cargo body type" />
+            <View style={S.lorryOptionsGrid}>
+              {[
+                { label: 'Covered', icon: 'truck' },
+                { label: 'Open', icon: 'truck-flatbed' },
+                { label: 'Container', icon: 'container' },
+                { label: 'Refrigerated', icon: 'snowflake' },
+                { label: 'Flatbed', icon: 'truck-flatbed' },
+              ].map((item) => (
+                <LorryOptionCard
+                  key={item.label}
+                  {...item}
+                  selected={form.bodyType === item.label}
+                  onPress={() => set({ bodyType: item.label })}
+                />
+              ))}
             </View>
+            {errors.bodyType ? <Text style={S.error}>{errors.bodyType}</Text> : null}
           </Card>
           <Card style={{ marginTop: SP.lg }}>
             <Field label="Make" value={form.make} onChangeText={(t) => set({ make: t })} placeholder="e.g. Isuzu" error={errors.make} />
@@ -1143,24 +1196,24 @@ function Wizard({ onCreated, onViewVehicles, onExit }) {
       setDone(true);
       refreshNotifications().catch(() => {});
     } catch (e) {
-  console.log("STATUS:", e.response?.status);
+        console.log("STATUS:", e.response?.status);
 
-  console.log(
-    "BACKEND ERROR:",
-    e.response?.data
-  );
+        console.log(
+          "BACKEND ERROR:",
+          e.response?.data
+        );
 
-  console.log("FULL ERROR:", e.message);
+        console.log("FULL ERROR:", e.message);
 
-  setSubmitError(
-    e.response?.data?.message ||
-    e.response?.data?.error ||
-    e.message ||
-    "Something went wrong."
-  );
-} finally {
-  setSubmitting(false);
-}
+        setSubmitError(
+          e.response?.data?.message ||
+          e.response?.data?.error ||
+          e.message ||
+          "Something went wrong."
+        );
+      } finally {
+        setSubmitting(false);
+      }
   };
 
   const reset = () => {
@@ -1292,6 +1345,15 @@ const S = StyleSheet.create({
   chipText: { fontSize: 14, color: C.text, fontWeight: '500' },
   chipScroll: { flexGrow: 0, marginTop: -SP.sm, marginBottom: SP.lg },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  lorryChoiceCard: { padding: SP.lg, borderRadius: 26, borderColor: `${C.primary}18` },
+  lorrySectionTitleRow: { flexDirection: 'row', alignItems: 'center', marginBottom: SP.lg },
+  lorrySectionIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center', marginRight: SP.md },
+  lorryOptionsGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: SP.md },
+  lorryOption: { width: '48.5%', minHeight: 70, borderRadius: 17, borderWidth: 1.4, borderColor: `${C.primary}35`, backgroundColor: C.surface, paddingHorizontal: SP.md, paddingVertical: SP.md, flexDirection: 'row', alignItems: 'center', position: 'relative', gap: SP.sm },
+  lorryOptionOn: { backgroundColor: C.primary, borderColor: C.primary },
+  lorryOptionText: { flex: 1, flexShrink: 1, color: C.text, fontSize: 13, fontWeight: '700' },
+  lorryOptionTextOn: { color: C.white },
+  lorryOptionCheck: { width: 22, height: 22, borderRadius: 11, backgroundColor: C.white, alignItems: 'center', justifyContent: 'center' },
 
   vehicleTypeList: { gap: SP.sm },
   vehicleTypeCard: { minHeight: 72, flexDirection: 'row', alignItems: 'center', backgroundColor: C.surface, borderRadius: R.lg, paddingHorizontal: SP.md, paddingVertical: SP.sm, borderWidth: 1.5, borderColor: C.borderSubtle, ...SHADOW },
