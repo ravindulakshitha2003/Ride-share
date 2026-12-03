@@ -2,8 +2,14 @@
 // =============================================================================
 // Bottom action bar with a "Rate this trip" button.
 // Put it on a booking details screen and show it only for COMPLETED bookings:
-//
-//   {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId} /> : null}
+// //
+// //  {booking.status === 'COMPLETED' ? (
+//   <RateTripBar
+//     bookingId={booking.bookingId ?? bookingId}
+//     passengerId={booking.passengerId}
+//     driverId={booking.driverId}
+//   />
+// ) : null}
 //
 // It opens the write-review page. If the user already reviewed this trip,
 // that page opens in edit mode automatically, so one button covers both.

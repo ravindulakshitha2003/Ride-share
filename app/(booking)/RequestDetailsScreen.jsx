@@ -109,6 +109,7 @@ export default function RequestDetailsScreen() {
       setError(null);
 
       const data = await getRequestDetails(bookingId);
+      console.log(data);
 
       if (!data) {
         throw new Error('Booking details were not returned by the server.');
@@ -621,7 +622,13 @@ export default function RequestDetailsScreen() {
 
       
       {/* Rate the passenger (only after the trip is COMPLETED) */}
-      {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId ?? bookingId} /> : null}
+  {booking.status === 'COMPLETED' ? (
+  <RateTripBar
+    bookingId={booking.bookingId ?? bookingId}
+    passengerId={booking.passengerId}
+    driverId={booking.driverId}
+  />
+) : null}
 
       {/* Reject / cancel reason modal */}
       <ReasonModal
