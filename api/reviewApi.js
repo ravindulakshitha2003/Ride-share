@@ -152,10 +152,27 @@ export function getReviewContext(bookingId) {
 // ---------------------------------------------------------------------------
 // 2) Create a review for a completed booking.
 // ---------------------------------------------------------------------------
-export function createReview({ bookingId, rating, comment }) {
-  const body = { bookingId, rating, comment: comment || null };
-  if (USE_MOCK_REVIEWS) return runMock(mock.createReview(body));
-  return request('', { method: 'POST', body });
+export function createReview({
+  bookingId,
+  revieweeId,
+  rating,
+  comment,
+}) {
+  const body = {
+    bookingId,
+    revieweeId,
+    rating,
+    comment: comment || null,
+  };
+
+  if (USE_MOCK_REVIEWS) {
+    return runMock(mock.createReview(body));
+  }
+
+  return request('', {
+    method: 'POST',
+    body,
+  });
 }
 
 // ---------------------------------------------------------------------------

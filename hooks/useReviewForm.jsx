@@ -163,8 +163,12 @@ export default function useReviewForm(bookingId) {
       setReviewUser(myId);
       const payload = { rating, comment: trimmed };
       const data = isEdit
-        ? await updateReview(myReview.reviewId, payload)
-        : await createReview({ bookingId: String(bookingId), ...payload });
+  ? await updateReview(myReview.reviewId, payload)
+  : await createReview({
+      bookingId: String(bookingId),
+      revieweeId,
+      ...payload,
+    });
 
       const review = normalizeReview(data?.review ?? data);
       if (mounted.current) {
