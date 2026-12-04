@@ -24,6 +24,7 @@ export default function RateTripBar({
   if (!bookingId || !passengerId || !driverId) return null;
 
   const handleRateTrip = () => {
+    console.log("page open")
     router.push({
       pathname: '/write-review',
       params: {

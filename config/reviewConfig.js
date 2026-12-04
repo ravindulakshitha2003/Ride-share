@@ -6,8 +6,7 @@
 // true  -> the app uses fake in-memory data from api/reviewMock.js
 //          (use this until the backend review endpoints exist)
 // false -> the app calls the real backend at  <API_BASE_URL>/reviews
-export const USE_MOCK_REVIEWS = true;
-
+export const USE_MOCK_REVIEWS = false;
 // Longest comment a user can type (the backend should check the same limit).
 export const COMMENT_MAX = 500;
 
