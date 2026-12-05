@@ -66,6 +66,11 @@ export const colors = {
   grey: '#6B7280',
   disabled: '#D1D5DB',
   disabledText: '#9CA3AF',
+  modalOverlay: 'rgba(0, 0, 0, 0.45)',
+black: '#000000',
+surfaceMuted: '#FBFBFE',
+successText: '#166534',
+warningText: '#B45309',
 };
 
 export default colors;
