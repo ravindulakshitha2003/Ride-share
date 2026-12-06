@@ -29,7 +29,6 @@ export default function useProfile(driverId, rideId) {
       const data = await getRidePeopleDetails(
         driverId,
         rideId,
-        false
       );
 
       if (data?.success === false) {

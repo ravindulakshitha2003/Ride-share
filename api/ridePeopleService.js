@@ -5,20 +5,20 @@ import bookingClient from './bookingClient';
 // The backend must implement this endpoint and response structure.
 export async function getRidePeopleDetails(
   driverId,
-  rideId,
-  includeDriverDetails = false
+  rideId
 ) {
+  console.warn("reqest came")
   if (!driverId || !rideId) {
     throw new Error('Driver ID and ride ID are required.');
   }
+ 
+  const response = await bookingClient.get(
 
-  const response = await bookingClient.get('/api/v1/ride-details', {
-    params: {
-      driverId,
-      rideId,
-      includeDriverDetails,
-    },
-  });
+    `/api/v1/bookings/ride-details/${rideId}/${driverId}`
+ 
+);
+  
+ console.warn("reqest came 2") 
 
   return response.data;
 }
