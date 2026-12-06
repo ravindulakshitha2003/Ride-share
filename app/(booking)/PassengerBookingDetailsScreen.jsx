@@ -42,6 +42,7 @@ import {
   formatDuration,
   timeAgo,
 } from '../../utils/bookingFormat';
+import RateTripBar from '../../components/review/RateTripBar';
 
 const MIN_WALK_M = 20; // ignore tiny walks such as 2 m
 const WALK_M_PER_MIN = 80; // average walking speed for the estimate
@@ -451,6 +452,9 @@ export default function PassengerBookingDetailsScreen() {
           </View>
         </FadeInUp>
       </ScrollView>
+
+      {/* Rate the driver (only after the trip is COMPLETED) */}
+      {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId} /> : null}
     </LinearGradient>
   );
 }
