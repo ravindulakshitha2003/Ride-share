@@ -14,7 +14,7 @@ export default function useProfile(driverId, rideId) {
 
   const [driverDetailsLoaded, setDriverDetailsLoaded] = useState(false);
 
-  // Initially load passenger information and compact driver information.
+  // Load driver and passenger information.
   const loadPeople = useCallback(async () => {
     if (!driverId || !rideId) {
       setError('Driver or ride identifier is missing.');
@@ -26,19 +26,14 @@ export default function useProfile(driverId, rideId) {
       setLoading(true);
       setError('');
 
-      const data = await getRidePeopleDetails(
-        driverId,
-        rideId,
-      );
+      const data = await getRidePeopleDetails(driverId, rideId);
+      console.log(data);
 
-      if (data?.success === false) {
-        throw new Error(data.message || 'Could not load ride people.');
-      }
-
-      setDriverSummary(data?.driver || null);
-      setPassengers(
-        Array.isArray(data?.passengers) ? data.passengers : []
-      );
+      setDriverSummary(data?.data?.driver);
+    
+     setPassengers(
+  Array.isArray(data?.data?.passengers) ? data.data.passengers : []
+);
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -50,36 +45,37 @@ export default function useProfile(driverId, rideId) {
     }
   }, [driverId, rideId]);
 
-  // Load the full driver profile only when requested.
+  // Load full driver profile when requested.
   const loadDriverDetails = useCallback(async () => {
     if (driverDetailsLoaded || driverLoading) return;
+
+    if (!driverId || !rideId) {
+      setDriverError('Driver or ride identifier is missing.');
+      return;
+    }
 
     try {
       setDriverLoading(true);
       setDriverError('');
 
-      const data = await getRidePeopleDetails(
-        driverId,
-        rideId,
-        true
-      );
-
-      if (data?.success === false) {
-        throw new Error(data.message || 'Could not load driver details.');
-      }
-
-      setDriverProfile(data?.driver || null);
+      // The existing endpoint already returns the driver profile.
+      // Reuse the loaded driver summary instead of making another request.
+      setDriverProfile(driverSummary);
       setDriverDetailsLoaded(true);
     } catch (err) {
       setDriverError(
-        err.response?.data?.message ||
-        err.message ||
-        'Could not load driver details.'
+        err.message || 'Could not load driver details.'
       );
     } finally {
       setDriverLoading(false);
     }
-  }, [driverId, rideId, driverDetailsLoaded, driverLoading]);
+  }, [
+    driverId,
+    rideId,
+    driverSummary,
+    driverDetailsLoaded,
+    driverLoading,
+  ]);
 
   useEffect(() => {
     loadPeople();

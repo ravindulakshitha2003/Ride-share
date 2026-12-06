@@ -7,7 +7,7 @@ export async function getRidePeopleDetails(
   driverId,
   rideId
 ) {
-  console.warn("reqest came")
+ 
   if (!driverId || !rideId) {
     throw new Error('Driver ID and ride ID are required.');
   }
@@ -18,7 +18,8 @@ export async function getRidePeopleDetails(
  
 );
   
- console.warn("reqest came 2") 
+  
+
 
   return response.data;
 }

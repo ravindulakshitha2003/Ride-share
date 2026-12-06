@@ -414,30 +414,26 @@ export default function RideDetailsScreen() {
 
   const {
     driverSummary,
-    driverProfile,
     passengers: bookedPassengers,
     loading: peopleLoading,
-    driverLoading,
     error: peopleError,
-    driverError,
-    loadDriverDetails,
   } = useProfile(driverID, rideID);
 
+  // The backend already returns the complete driver profile.
+  // driverSummary contains the driver's name, photo, mobile, email,
+  // gender and date of birth, so the modal can use it directly.
+  const driverDetails = driverSummary;
+
   const driverPhoto =
-    driverProfile?.profilePhotoUrl ||
-    driverSummary?.profilePhotoUrl ||
+    driverDetails?.profilePhotoUrl ||
     ride?.driver?.profilePhotoUrl ||
     null;
 
   const passengerPhoto =
     selectedPassenger?.profilePhotoUrl || null;
 
-  const handleOpenDriverDetails = async () => {
+  const handleOpenDriverDetails = () => {
     setShowDriverDetails(true);
-
-    if (!driverProfile) {
-      await loadDriverDetails();
-    }
   };
 
   /* =====================================================
@@ -672,12 +668,12 @@ export default function RideDetailsScreen() {
     ride.dropoff_distance_meters ?? 0;
 
   const driverName =
-    driverSummary?.name ||
+    driverDetails?.name ||
     ride.driver?.name ||
     'Driver';
 
   const driverVerification =
-    driverSummary?.verificationStatus ||
+    driverDetails?.verificationStatus ||
     (ride.driver?.verified ? 'verified' : 'pending');
 
   const vehicleName = [
@@ -1665,71 +1661,62 @@ export default function RideDetailsScreen() {
               </TouchableOpacity>
             </View>
 
-            {driverLoading ? (
+            {peopleLoading ? (
               <ActivityIndicator
                 size="large"
                 color={colors.primary}
                 style={localStyles.modalLoading}
               />
-            ) : driverError ? (
+            ) : peopleError ? (
               <View style={localStyles.modalMessage}>
                 <Text style={localStyles.errorText}>
-                  {driverError}
+                  {peopleError}
                 </Text>
-
-                <TouchableOpacity
-                  style={localStyles.detailsButton}
-                  onPress={loadDriverDetails}
-                >
-                  <Text style={localStyles.detailsButtonText}>
-                    Try again
-                  </Text>
-                </TouchableOpacity>
               </View>
-            ) : driverProfile ? (
+            ) : driverDetails ? (
               <ScrollView
                 showsVerticalScrollIndicator={false}
               >
                 <View style={localStyles.modalProfile}>
                   <ProfileImage
-                    uri={driverProfile.profilePhotoUrl}
+                    uri={driverDetails.profilePhotoUrl}
                     size={104}
                     placeholderSize={42}
                     onPress={() => {
-                      if (driverProfile.profilePhotoUrl) {
+                      if (driverDetails.profilePhotoUrl) {
                         setShowDriverPhoto(true);
                       }
                     }}
                   />
 
                   <Text style={localStyles.modalPersonName}>
-                    {driverProfile.name || 'Driver'}
+                    {driverDetails.name || 'Driver'}
                   </Text>
                 </View>
 
                 <DetailRow
                   icon="call-outline"
                   label="Mobile"
-                  value={driverProfile.mobile}
+                  value={driverDetails.mobile}
                 />
 
                 <DetailRow
                   icon="mail-outline"
                   label="Email"
-                  value={driverProfile.email}
+                  value={driverDetails.email}
                 />
 
                 <DetailRow
                   icon="person-outline"
                   label="Gender"
-                  value={driverProfile.gender}
+                  value={driverDetails.gender}
                 />
 
                 <DetailRow
                   icon="calendar-outline"
                   label="Date of birth"
                   value={formatDateOfBirth(
-                    driverProfile.dateOfBirth
+                    driverDetails.dateOfBirth
                   )}
                 />
               </ScrollView>
