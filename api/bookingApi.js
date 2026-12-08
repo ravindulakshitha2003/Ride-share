@@ -5,17 +5,11 @@ import { API_BASE_URL } from '../config/bookingConfig';
 
 const BOOKINGS_URL = `${API_BASE_URL}/bookings`;
 const TIMEOUT_MS = 10000;
-/**
- * Passenger cancels their own booking.
- * Backend: POST /api/v1/bookings/:bookingId/cancel   body: { reason? }
- *
- * @param {string} bookingId
- * @param {string} [reason] optional, the backend stores null when it is missing
- */
 
 // ---------------------------------------------------------------------------
 // Custom API error
 // ---------------------------------------------------------------------------
+
 export class ApiError extends Error {
   constructor(message, status, code) {
     super(message);
@@ -27,9 +21,10 @@ export class ApiError extends Error {
 
 // ---------------------------------------------------------------------------
 // Authentication
-// Reads the JWT saved during login.
+// Reads JWT saved during login.
 // No driver ID headers are sent.
 // ---------------------------------------------------------------------------
+
 async function authHeaders() {
   const token = await SecureStore.getItemAsync(TOKEN_KEY);
 
@@ -49,6 +44,7 @@ async function authHeaders() {
 // ---------------------------------------------------------------------------
 // Generic request helper
 // ---------------------------------------------------------------------------
+
 async function request(path, { method = 'GET', body } = {}) {
   const controller = new AbortController();
 
@@ -109,7 +105,13 @@ async function request(path, { method = 'GET', body } = {}) {
 
 // ---------------------------------------------------------------------------
 // D1 - Get incoming driver requests
+//
+// GET /api/v1/bookings/driver/requests?status=PENDING
+// GET /api/v1/bookings/driver/requests?status=ALL
+//
+// Driver receives booking requests sent by passengers.
 // ---------------------------------------------------------------------------
+
 export function getIncomingRequests({
   status = 'PENDING',
   rideId,
@@ -123,93 +125,210 @@ export function getIncomingRequests({
   return request(`/driver/requests?${params.toString()}`);
 }
 
+// ---------------------------------------------------------------------------
+// D2 - Get all passenger requests
+//
+// GET /api/v1/bookings/passenger
+//
+// Gets requests made by the authenticated user.
+// Works for passengers and drivers acting as passengers.
+// ---------------------------------------------------------------------------
+
 export function getAllPassengerRequests() {
-  return request('/bookings/passenger');
+  return request('/passenger');
 }
 
+// ---------------------------------------------------------------------------
+// D3 - Get booking details
+//
+// GET /api/v1/bookings/driver/requests/:bookingId
+// ---------------------------------------------------------------------------
+
+export function getRequestDetails(bookingId) {
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError(
+        'bookingId is required.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
+    );
+  }
+
+  return request(
+    `/driver/requests/${encodeURIComponent(bookingId)}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// D4 - Passenger cancels their own booking
+//
+// PATCH /api/v1/bookings/:bookingId/cancel
+// Body: { reason }
+// ---------------------------------------------------------------------------
 
 export function cancelBookingAsPassenger(bookingId, reason) {
   if (!bookingId) {
     return Promise.reject(
-      new ApiError('bookingId is required to cancel a booking.', 400, 'MISSING_BOOKING_ID'),
+      new ApiError(
+        'bookingId is required to cancel a booking.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
     );
   }
 
-  const trimmed = typeof reason === 'string' ? reason.trim() : '';
+  const trimmed =
+    typeof reason === 'string' ? reason.trim() : '';
 
-  return request(`/${encodeURIComponent(bookingId)}/cancel`, {
-    method: 'PATCH',
-    body: { reason: trimmed || null },
-  });
-}
-
-
-
-
-// ---------------------------------------------------------------------------
-// D2 - Get booking details
-// ---------------------------------------------------------------------------
-export function getRequestDetails(bookingId) {
-  return request(`/driver/requests/${bookingId}`);
+  return request(
+    `/${encodeURIComponent(bookingId)}/cancel`,
+    {
+      method: 'PATCH',
+      body: {
+        reason: trimmed || null,
+      },
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Accept booking
+// D5 - Accept booking
+//
+// PATCH /api/v1/bookings/:bookingId/accept
 // ---------------------------------------------------------------------------
+
 export function acceptRequest(bookingId) {
-  return request(`/${bookingId}/accept`, {
-    method: 'PATCH',
-  });
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError(
+        'bookingId is required.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
+    );
+  }
+
+  return request(
+    `/${encodeURIComponent(bookingId)}/accept`,
+    {
+      method: 'PATCH',
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Reject booking
+// D6 - Reject booking
+//
+// PATCH /api/v1/bookings/:bookingId/reject
 // ---------------------------------------------------------------------------
+
 export function rejectRequest(bookingId, reason) {
-  return request(`/${bookingId}/reject`, {
-    method: 'PATCH',
-    body: {
-      reason: reason || null,
-    },
-  });
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError(
+        'bookingId is required.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
+    );
+  }
+
+  return request(
+    `/${encodeURIComponent(bookingId)}/reject`,
+    {
+      method: 'PATCH',
+      body: {
+        reason: reason || null,
+      },
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Cancel booking as driver
+// D7 - Cancel booking as driver
+//
+// PATCH /api/v1/bookings/:bookingId/cancel
 // ---------------------------------------------------------------------------
+
 export function cancelBookingAsDriver(bookingId, reason) {
-  return request(`/${bookingId}/cancel`, {
-    method: 'PATCH',
-    body: {
-      reason: reason || null,
-    },
-  });
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError(
+        'bookingId is required.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
+    );
+  }
+
+  return request(
+    `/${encodeURIComponent(bookingId)}/cancel`,
+    {
+      method: 'PATCH',
+      body: {
+        reason: reason || null,
+      },
+    }
+  );
 }
 
 // ---------------------------------------------------------------------------
-// Complete booking
+// D8 - Complete booking
+//
+// PATCH /api/v1/bookings/:bookingId/complete
 // ---------------------------------------------------------------------------
+
 export function completeBooking(bookingId) {
-  return request(`/${bookingId}/complete`, {
-    method: 'PATCH',
-  });
+  if (!bookingId) {
+    return Promise.reject(
+      new ApiError(
+        'bookingId is required.',
+        400,
+        'MISSING_BOOKING_ID',
+      ),
+    );
+  }
+
+  return request(
+    `/${encodeURIComponent(bookingId)}/complete`,
+    {
+      method: 'PATCH',
+    }
+  );
 }
 
+// ---------------------------------------------------------------------------
+// D9 - Get passenger booking by ID
+//
+// Uses existing passenger booking list.
+// ---------------------------------------------------------------------------
 
 export async function getPassengerBookingById(bookingId) {
   if (!bookingId) {
-    throw new ApiError('bookingId is required.', 400, 'MISSING_BOOKING_ID');
+    throw new ApiError(
+      'bookingId is required.',
+      400,
+      'MISSING_BOOKING_ID',
+    );
   }
 
   const rows = await getAllPassengerRequests();
+
   const list = Array.isArray(rows) ? rows : [];
 
   const row = list.find(
-    (item) => String(item.booking_id ?? item.bookingId) === String(bookingId),
+    (item) =>
+      String(item.booking_id ?? item.bookingId) ===
+      String(bookingId),
   );
 
   if (!row) {
-    throw new ApiError('This booking could not be found.', 404, 'BOOKING_NOT_FOUND');
+    throw new ApiError(
+      'This booking could not be found.',
+      404,
+      'BOOKING_NOT_FOUND',
+    );
   }
 
   return row;
