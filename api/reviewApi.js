@@ -54,7 +54,7 @@ import { API_BASE_URL } from '../config/bookingConfig';
 import { USE_MOCK_REVIEWS } from '../config/reviewConfig';
 import * as mock from './reviewMock';
 
-const REVIEWS_URL = 'http://192.168.8.159:4001/api/reviews';
+const REVIEWS_URL = 'http://10.48.36.218:4001/api/reviews';
 const TIMEOUT_MS = 10000;
 
 // ---------------------------------------------------------------------------

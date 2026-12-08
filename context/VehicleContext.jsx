@@ -17,7 +17,7 @@ import client from '../api/client';
 // The client automatically attaches the JWT token from SecureStore.
 //
 // Backend endpoint:
-// GET http://192.168.8.159:4001/api/vehicles/me
+// GET http://  10.48.36.218:4001/api/vehicles/me
 // -----------------------------------------------------------------------------
 
 export const VehicleContext = createContext(null);

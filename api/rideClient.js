@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { TOKEN_KEY } from './client';
 
 // Ride service (route-matching). Auth + vehicles stay on 4001 in ./client.
-export const RIDE_BASE_URL = 'http://192.168.8.159:4002';
+export const RIDE_BASE_URL = 'http://10.48.36.218:4002';
 
 const rideClient = axios.create({
   baseURL: RIDE_BASE_URL,

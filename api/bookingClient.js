@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { TOKEN_KEY } from './client';
 
 // Booking service
-export const BOOKING_BASE_URL = 'http://192.168.8.159:5001';
+export const BOOKING_BASE_URL = 'http://10.48.36.218:5001';
 
 const bookingClient = axios.create({
   baseURL: BOOKING_BASE_URL,
