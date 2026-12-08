@@ -112,8 +112,9 @@ export default function RideDetailsScreen() {
   // Continue to the next screen. Do not call the old
   // /api/v1/route-matching/book endpoint from this screen.
   const handleContinue = () => {
+      console.log("|")
     router.push({
-      pathname: '/(dashbord)/ride-details',
+      pathname: './ride-details',
       params: {
         ride: JSON.stringify(ride),
         passengers: String(passengers),

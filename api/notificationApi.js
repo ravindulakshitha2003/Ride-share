@@ -9,7 +9,7 @@ export const TOKEN_KEY = 'access_token';
 // - Android Emulator: '10.0.2.2'
 // - iOS Simulator: 'localhost'
 // ---------------------------------------------------------------------------
-const SERVER_IP = '192.168.8.159'; // <-- Your PC Wi-Fi IP
+const SERVER_IP ='10.48.36.218'; // <-- Your PC Wi-Fi IP
 const PORT = '4003';               // Notification backend port
 
 const BASE_URL = `http://${SERVER_IP}:${PORT}/api/notifications`;

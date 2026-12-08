@@ -1,12 +1,8 @@
+
 // components/review/RateTripBar.jsx
 // =============================================================================
 // Bottom action bar with a "Rate this trip" button.
-// Put it on a booking details screen and show it only for COMPLETED bookings:
-//
-//   {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId} /> : null}
-//
-// It opens the write-review page. If the user already reviewed this trip,
-// that page opens in edit mode automatically, so one button covers both.
+// Sends bookingId, passengerId, and driverId to the write-review page.
 // =============================================================================
 
 import { StyleSheet, Text, View } from 'react-native';
@@ -17,17 +13,33 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors as C } from '../../theme/colors';
 import { MAX_W, PressScale, R, SHADOW, SP } from './reviewUi';
 
-export default function RateTripBar({ bookingId }) {
+export default function RateTripBar({
+  bookingId,
+  passengerId,
+  driverId,
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  if (!bookingId) return null;
+  if (!bookingId || !passengerId || !driverId) return null;
+
+  const handleRateTrip = () => {
+    console.log("page open")
+    router.push({
+      pathname: '/write-review',
+      params: {
+        bookingId: String(bookingId),
+        passengerId: String(passengerId),
+        driverId: String(driverId),
+      },
+    });
+  };
 
   return (
     <View style={[styles.bar, { paddingBottom: insets.bottom + SP.lg }]}>
       <View style={styles.inner}>
         <PressScale
-          onPress={() => router.push({ pathname: '/write-review', params: { bookingId: String(bookingId) } })}
+          onPress={handleRateTrip}
           style={styles.button}
           label="Rate this trip"
         >
@@ -49,7 +61,12 @@ const styles = StyleSheet.create({
     borderTopColor: C.borderSubtle,
     ...SHADOW,
   },
-  inner: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: SP.lg },
+  inner: {
+    width: '100%',
+    maxWidth: MAX_W,
+    alignSelf: 'center',
+    paddingHorizontal: SP.lg,
+  },
   button: {
     height: 50,
     borderRadius: R.md,
@@ -58,5 +75,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  text: { color: C.white, fontSize: 15, fontWeight: '800', marginLeft: SP.sm },
+  text: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '800',
+    marginLeft: SP.sm,
+  },
 });

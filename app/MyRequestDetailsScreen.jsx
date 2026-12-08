@@ -317,7 +317,13 @@ export default function MyRequestDetailsScreen() {
       ) : null}
 
       {/* Rate the trip (only after it is COMPLETED) */}
-      {booking.status === 'COMPLETED' ? <RateTripBar bookingId={booking.bookingId} /> : null}
+      {booking.status === 'COMPLETED' ? (
+  <RateTripBar
+    bookingId={booking.bookingId ?? bookingId}
+    passengerId={booking.passengerId}
+    driverId={booking.driverId}
+  />
+) : null}
 
       <CancelBookingModal cancel={cancel} />
     </LinearGradient>

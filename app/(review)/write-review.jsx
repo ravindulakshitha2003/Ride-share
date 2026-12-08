@@ -115,8 +115,8 @@ function SuccessView({ review, wasEdit, onDone, onSeeReviews, onEdit }) {
 export default function WriteReviewScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { bookingId } = useLocalSearchParams();
-  const form = useReviewForm(bookingId);
+ const { bookingId, passengerId, driverId } = useLocalSearchParams();
+ const form = useReviewForm(bookingId, { passengerId, driverId });
   const [focused, setFocused] = useState(false); // comment box focus style
   const [justSavedEdit, setJustSavedEdit] = useState(false);
 

@@ -54,7 +54,7 @@ import { API_BASE_URL } from '../config/bookingConfig';
 import { USE_MOCK_REVIEWS } from '../config/reviewConfig';
 import * as mock from './reviewMock';
 
-const REVIEWS_URL = `${API_BASE_URL}/reviews`;
+const REVIEWS_URL = 'http://10.48.36.218:4001/api/reviews';
 const TIMEOUT_MS = 10000;
 
 // ---------------------------------------------------------------------------
@@ -152,9 +152,16 @@ export function getReviewContext(bookingId) {
 // ---------------------------------------------------------------------------
 // 2) Create a review for a completed booking.
 // ---------------------------------------------------------------------------
-export function createReview({ bookingId, rating, comment }) {
-  const body = { bookingId, rating, comment: comment || null };
+export function createReview({ bookingId, revieweeId, rating, comment }) {
+  const body = {
+    bookingId,
+    revieweeId,
+    rating,
+    ...(comment ? { comment } : {}), // leave the field out when empty
+  };
+
   if (USE_MOCK_REVIEWS) return runMock(mock.createReview(body));
+
   return request('', { method: 'POST', body });
 }
 

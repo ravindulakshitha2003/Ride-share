@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 const OVERRIDE_IP = null;
 
 // Fallback to your laptop's current Wi-Fi IP.
-const FALLBACK_IP = '192.168.8.159';
+const FALLBACK_IP ='10.48.36.218';
 
 // Booking service port.
 const BOOKING_PORT = 5001;
