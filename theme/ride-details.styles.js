@@ -1,5 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { colors } from './colors';
+import { freshMobility as colors } from './colors';
+import { MAX_W, withAlpha } from '../components/ui';
 
 const styles = StyleSheet.create({
   screen: {
@@ -10,8 +11,8 @@ const styles = StyleSheet.create({
   /* HEADER */
 
   header: {
-    height: 58,
-    backgroundColor: colors.white,
+    minHeight: 58,
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -21,8 +22,8 @@ const styles = StyleSheet.create({
   },
 
   headerBack: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 12,
     backgroundColor: colors.background,
     alignItems: 'center',
@@ -30,56 +31,65 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
+    flex: 1,
+    textAlign: 'center',
     fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
+    color: colors.textPrimary,
   },
 
   headerPlaceholder: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   /* SCROLL */
 
+  scroll: { flex: 1 },
   scrollContent: {
+    width: '100%',
+    maxWidth: MAX_W,
+    alignSelf: 'center',
     padding: 16,
-    paddingBottom: 125,
   },
 
   /* CARDS */
 
   card: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     borderRadius: 18,
-    padding: 17,
-    marginBottom: 15,
+    padding: 16,
+    marginBottom: 16,
     borderWidth: 1,
     borderColor: colors.border,
   },
 
   heroCard: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.primary,
     borderRadius: 20,
-    padding: 19,
-    marginBottom: 15,
+    padding: 16,
+    marginBottom: 16,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.primary,
   },
 
   /* PRICE */
 
   priceHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 24,
+    marginTop: 12,
   },
 
+  heroFare: { maxWidth: '100%', padding: 12, borderRadius: 12, backgroundColor: colors.accent },
+
   priceLabel: {
-    color: colors.textSecondary,
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1,
@@ -94,71 +104,68 @@ const styles = StyleSheet.create({
   price: {
     fontSize: 27,
     fontWeight: '900',
-    color: colors.primary,
+    color: colors.textPrimary,
   },
 
   seatsBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 9,
+    maxWidth: '100%',
   },
 
   seatsText: {
-    color: colors.primary,
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: '800',
     marginLeft: 5,
+    flexShrink: 1,
   },
 
   /* JOURNEY */
 
   journeyContainer: {
-    flexDirection: 'row',
-    minHeight: 112,
+    backgroundColor: withAlpha(colors.textPrimary, 0.20),
+    padding: 12,
+    borderRadius: 12,
   },
+
+  journeyStop: { flexDirection: 'row', minHeight: 42 },
 
   journeyIconColumn: {
     width: 25,
     alignItems: 'center',
-    paddingTop: 5,
+    paddingTop: 2,
   },
 
   originDot: {
     width: 13,
     height: 13,
     borderRadius: 7,
-    backgroundColor: colors.primary,
-    borderWidth: 3,
-    borderColor: colors.border,
+    backgroundColor: colors.secondary,
   },
 
   journeyLine: {
+    position: 'absolute',
+    top: 8,
+    bottom: -10,
     width: 2,
-    height: 48,
     backgroundColor: colors.border,
-  },
-
-  destinationDot: {
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    backgroundColor: colors.accent,
-    borderWidth: 3,
-    borderColor: colors.lightPink,
   },
 
   journeyTextColumn: {
     flex: 1,
-    paddingLeft: 11,
+    paddingLeft: 8,
+    paddingBottom: 8,
   },
 
   locationLabel: {
     fontSize: 10,
     fontWeight: '800',
-    color: colors.muted,
+    color: colors.secondary,
     letterSpacing: 1,
     marginBottom: 5,
   },
@@ -166,11 +173,7 @@ const styles = StyleSheet.create({
   locationName: {
     fontSize: 17,
     fontWeight: '800',
-    color: colors.text,
-  },
-
-  destinationBlock: {
-    marginTop: 27,
+    color: colors.surface,
   },
 
   /* DEPARTURE */
@@ -178,31 +181,28 @@ const styles = StyleSheet.create({
   departureRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: 15,
-    marginTop: 15,
+    marginBottom: 12,
   },
 
   departureIcon: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 11,
   },
 
   departureLabel: {
-    color: colors.muted,
+    color: colors.surface,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.8,
   },
 
   departureText: {
-    color: colors.text,
+    color: colors.surface,
     fontSize: 13,
     fontWeight: '700',
     marginTop: 4,
@@ -213,14 +213,18 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 18,
+    marginBottom: 16,
   },
+  sectionHeaderCompact: { marginBottom: 0 },
+  directBanner: { backgroundColor: colors.secondary },
+  subsectionTitle: { color: colors.textPrimary, fontSize: 15, fontWeight: '700', marginBottom: 12 },
+  subsectionDivider: { height: 1, backgroundColor: colors.border, marginVertical: 16 },
 
   sectionIcon: {
     width: 40,
     height: 40,
     borderRadius: 13,
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 11,
@@ -231,14 +235,14 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '800',
-    color: colors.text,
+    color: colors.textPrimary,
   },
 
   sectionSubtitle: {
     fontSize: 11,
-    color: colors.muted,
+    color: colors.textSecondary,
     marginTop: 4,
   },
 
@@ -250,7 +254,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    borderBottomColor: colors.border,
   },
 
   detailLeft: {
@@ -269,7 +273,7 @@ const styles = StyleSheet.create({
   },
 
   detailValue: {
-    color: colors.text,
+    color: colors.textPrimary,
     fontSize: 12,
     fontWeight: '800',
     textAlign: 'right',
@@ -287,7 +291,7 @@ const styles = StyleSheet.create({
     width: 55,
     height: 55,
     borderRadius: 18,
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -300,14 +304,14 @@ const styles = StyleSheet.create({
   driverName: {
     fontSize: 16,
     fontWeight: '800',
-    color: colors.text,
+    color: colors.textPrimary,
   },
 
   verificationBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 20,
@@ -315,12 +319,15 @@ const styles = StyleSheet.create({
   },
 
   driverStatus: {
-    color: colors.primary,
+    color: colors.textPrimary,
     fontSize: 11,
     fontWeight: '800',
     marginLeft: 5,
     textTransform: 'capitalize',
   },
+  pendingBadge: { backgroundColor: colors.warningSurface },
+  pendingStatus: { color: colors.warningForeground },
+  rejectedBadge: { backgroundColor: colors.dangerSurface },
 
   /* VEHICLE */
 
@@ -336,7 +343,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 145,
     borderRadius: 14,
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 13,
@@ -345,7 +352,7 @@ const styles = StyleSheet.create({
   vehicleName: {
     fontSize: 18,
     fontWeight: '900',
-    color: colors.text,
+    color: colors.textPrimary,
     marginBottom: 9,
   },
 
@@ -353,7 +360,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 20,
@@ -362,29 +369,31 @@ const styles = StyleSheet.create({
   vehicleTypeText: {
     fontSize: 11,
     fontWeight: '800',
-    color: colors.primary,
+    color: colors.textPrimary,
     marginLeft: 6,
   },
 
   vehicleQuickInfo: {
     flexDirection: 'row',
-    marginTop: 15,
-    paddingTop: 13,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
+    gap: 8,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.subtleSurface,
   },
 
   quickInfoItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginRight: 22,
+    flex: 1,
   },
 
   quickInfoText: {
     fontSize: 12,
-    color: colors.text,
+    color: colors.textPrimary,
     fontWeight: '700',
     marginLeft: 7,
+    flexShrink: 1,
   },
 
   descriptionContainer: {
@@ -395,14 +404,14 @@ const styles = StyleSheet.create({
   vehicleDescription: {
     fontSize: 13,
     lineHeight: 21,
-    color: colors.secondary,
+    color: colors.textPrimary,
     marginTop: 10,
   },
 
   /* EXPAND BUTTON */
 
   expandButton: {
-    backgroundColor: colors.lightPurple,
+    backgroundColor: colors.secondary,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 16,
@@ -423,7 +432,7 @@ const styles = StyleSheet.create({
     width: 39,
     height: 39,
     borderRadius: 12,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 11,
@@ -432,20 +441,27 @@ const styles = StyleSheet.create({
   expandTitle: {
     fontSize: 13,
     fontWeight: '900',
-    color: colors.secondary,
+    color: colors.textPrimary,
   },
 
   expandSubtitle: {
     fontSize: 10,
-    color: colors.muted,
+    color: colors.textSecondary,
     marginTop: 4,
   },
 
   /* MAP TABS */
 
+  distanceRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  distanceTile: {
+    flex: 1, minWidth: 0, backgroundColor: colors.subtleSurface, borderRadius: 12, padding: 12, gap: 4,
+  },
+  distanceLabel: { color: colors.textSecondary, fontSize: 12 },
+  distanceValue: { color: colors.textPrimary, fontSize: 16, fontWeight: '700' },
+
   locationTabs: {
     flexDirection: 'row',
-    backgroundColor: colors.borderSubtle,
+    backgroundColor: colors.secondary,
     borderRadius: 12,
     padding: 4,
     marginBottom: 14,
@@ -467,12 +483,13 @@ const styles = StyleSheet.create({
   locationTabText: {
     fontSize: 12,
     fontWeight: '800',
-    color: colors.secondary,
+    color: colors.textPrimary,
     marginLeft: 6,
+    flexShrink: 1,
   },
 
   activeLocationTabText: {
-    color: colors.white,
+    color: colors.surface,
   },
 
   /* MAP */
@@ -482,7 +499,7 @@ const styles = StyleSheet.create({
     height: 220,
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: colors.lightPurple,
+    backgroundColor: colors.secondary,
   },
 
   map: {
@@ -518,9 +535,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
-    backgroundColor: colors.tint,
+    backgroundColor: colors.secondary,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
+    borderBottomColor: colors.border,
   },
 
   detailsLoadingText: {
@@ -548,14 +565,14 @@ const styles = StyleSheet.create({
   errorNotice: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.errorSoft,
+    backgroundColor: colors.dangerSurface,
     padding: 14,
     borderRadius: 12,
     marginBottom: 15,
   },
 
   errorNoticeText: {
-    color: colors.error,
+    color: colors.textPrimary,
     fontSize: 12,
     flex: 1,
     marginLeft: 9,
@@ -572,7 +589,7 @@ const styles = StyleSheet.create({
   errorTitle: {
     fontSize: 19,
     fontWeight: '900',
-    color: colors.text,
+    color: colors.textPrimary,
     marginTop: 14,
   },
 
@@ -592,75 +609,74 @@ const styles = StyleSheet.create({
   },
 
   backButtonText: {
-    color: colors.white,
+    color: colors.surface,
     fontWeight: '800',
   },
 
   /* FIXED BOOKING BAR */
 
   bookingContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: colors.white,
-    paddingHorizontal: 18,
-    paddingTop: 13,
-    paddingBottom: 25,
+    width: '100%',
+    maxWidth: MAX_W,
+    alignSelf: 'center',
+    backgroundColor: colors.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
     alignItems: 'center',
     justifyContent: 'space-between',
   },
 
   bookingPrice: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 112,
   },
 
   bookingPriceLabel: {
-    color: colors.muted,
+    color: colors.textSecondary,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 0.7,
   },
 
   bookingPriceValue: {
-    color: colors.primary,
+    color: colors.textPrimary,
     fontSize: 19,
     fontWeight: '900',
     marginTop: 4,
   },
 
   bookButton: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 19,
-    paddingVertical: 15,
+    backgroundColor: colors.accent,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 175,
-    elevation: 3,
-    shadowColor: colors.secondary,
-    shadowOpacity: 0.18,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    flexGrow: 1,
+    flexBasis: 168,
+    minHeight: 48,
+    maxWidth: '100%',
   },
 
   disabledBookButton: {
-    backgroundColor: colors.muted,
+    backgroundColor: colors.disabled,
+    borderColor: colors.border,
   },
 
   bookButtonText: {
-    color: colors.white,
+    color: colors.textPrimary,
     fontSize: 13,
     fontWeight: '900',
     marginRight: 9,
-  },
-
-  bottomSpace: {
-    height: 10,
+    flexShrink: 1,
   },
 });
 

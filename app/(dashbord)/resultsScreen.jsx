@@ -2,6 +2,7 @@ import React, { memo, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -186,7 +187,7 @@ function mapBackendRide(row, date) {
 }
 
 /* =======================================================
-   CARD SUBCOMPONENTS
+   CARD SUBCOMPONENTS (ride card kept as-is)
 ======================================================= */
 const TONES = {
   primary: { bg: C.secondary, fg: C.primary, labelColor: C.textPrimary },
@@ -356,7 +357,7 @@ function RouteCard({ ride, onPress, isNavigating, navigationPending }) {
         <Pill
           icon={stops === 0 ? 'ray-start-end' : 'map-marker-path'}
           label={routeType}
-          tone={stops === 0 ? TONES.green : TONES.primary}
+          tone={TONES.primary}
         />
       </View>
 
@@ -423,12 +424,18 @@ function ResultsLoading() {
   );
 }
 
-function SearchNotice({ icon, title, message, action, onAction, error = false }) {
+function SearchNotice({ icon, title, message, action, onAction, error = false, badge }) {
   return (
     <View style={styles.notice}>
-      <View style={[styles.noticeIcon, error && styles.errorIcon]}>
-        <Icon name={icon} size={29} color={error ? C.danger : C.primary} />
-      </View>
+      {badge ? (
+        <View style={styles.noticeBadge}>
+          <Text style={styles.noticeBadgeText}>{badge}</Text>
+        </View>
+      ) : (
+        <View style={[styles.noticeIcon, error && styles.errorIcon]}>
+          <Icon name={icon} size={29} color={error ? C.danger : C.primary} />
+        </View>
+      )}
       <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
       <Text style={styles.noticeMessage}>{message}</Text>
       {action && (
@@ -437,6 +444,184 @@ function SearchNotice({ icon, title, message, action, onAction, error = false })
           <Icon name={error ? 'refresh' : 'arrow-right'} size={18} color={C.textPrimary} />
         </PressScale>
       )}
+    </View>
+  );
+}
+
+/* =======================================================
+   HERO IMAGE (static)
+======================================================= */
+const HERO_IMAGE = require('../../assets/routemate-hero.png');
+
+function Hero() {
+  return (
+    <View style={styles.hero}>
+      <View pointerEvents="none" style={[styles.circle, styles.heroRing]} />
+      <View pointerEvents="none" style={[styles.circle, styles.heroDot]} />
+      <Image
+        source={HERO_IMAGE}
+        style={styles.heroImage}
+        resizeMode="contain"
+        accessible
+        accessibilityLabel="RouteMate ride sharing illustration"
+      />
+      <Text style={styles.heroTitle} accessibilityRole="header">Share the road, split the fare</Text>
+    </View>
+  );
+}
+
+/* =======================================================
+   DETAILS (only shown before the first search)
+======================================================= */
+const STEPS = [
+  { icon: 'map-search-outline', title: 'Search', hint: 'Route and date', bg: C.accent, fg: C.textPrimary },
+  { icon: 'compare-horizontal', title: 'Compare', hint: 'Price and rules', bg: C.secondary, fg: C.primary },
+  { icon: 'car-hatchback', title: 'Ride', hint: 'Open and go', bg: C.surface, fg: C.primary },
+];
+
+/* Each feature card uses one of the three app colours */
+const FEATURE_TONES = {
+  teal: {
+    bg: C.primary, title: C.surface, text: C.surface, textOpacity: 0.88,
+    tileBg: C.secondary, tileFg: C.primary, circle: C.surface, circleOpacity: 0.1,
+  },
+  orange: {
+    bg: C.accent, title: C.textPrimary, text: C.textPrimary, textOpacity: 0.85,
+    tileBg: C.surface, tileFg: C.textPrimary, circle: C.surface, circleOpacity: 0.3,
+  },
+  mint: {
+    bg: C.secondary, title: C.textPrimary, text: C.textSecondary, textOpacity: 1,
+    tileBg: C.surface, tileFg: C.primary, circle: C.primary, circleOpacity: 0.08,
+  },
+  light: {
+    bg: C.warningSurface, title: C.textPrimary, text: C.textSecondary, textOpacity: 1,
+    tileBg: C.accent, tileFg: C.textPrimary, circle: C.accent, circleOpacity: 0.25,
+  },
+};
+
+const FEATURES = [
+  { icon: 'map-marker-radius-outline', title: 'Close pickups', text: 'See how far the pickup point is from you.', tone: 'teal' },
+  { icon: 'cash-multiple', title: 'Clear prices', text: 'Price per seat is shown before you open a ride.', tone: 'orange' },
+  { icon: 'format-list-checks', title: 'Ride rules', text: 'Food, pets, music, smoking and luggage at a glance.', tone: 'mint' },
+  { icon: 'account-group-outline', title: 'Ride activity', text: 'See how many requests and bookings a ride has.', tone: 'light' },
+];
+
+function SectionHeading({ title, subtitle }) {
+  return (
+    <View style={styles.sectionHeading}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      {subtitle ? <Text style={styles.body}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <View style={styles.infoSection}>
+      <SectionHeading title="How it works" />
+      <View style={styles.stepsCard}>
+        <PanelCircles />
+        <View style={styles.stepsRow}>
+          <View pointerEvents="none" style={styles.stepsConnector} />
+          {STEPS.map((step, index) => (
+            <View key={step.title} style={styles.stepItem}>
+              <View style={[styles.stepCircle, { backgroundColor: step.bg }]}>
+                <Icon name={step.icon} size={30} color={step.fg} />
+                <View style={styles.stepCount}>
+                  <Text style={styles.stepCountText}>{index + 1}</Text>
+                </View>
+              </View>
+              <Text style={styles.stepTitle}>{step.title}</Text>
+              <Text style={styles.stepHint}>{step.hint}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function WhatYouSee() {
+  return (
+    <View style={styles.infoSection}>
+      <SectionHeading title="What you will see" subtitle="Every ride card is built to be quick to read." />
+      <View style={styles.featureGrid}>
+        {FEATURES.map((feature) => {
+          const t = FEATURE_TONES[feature.tone];
+          return (
+            <View key={feature.title} style={[styles.featureCard, { backgroundColor: t.bg }]}>
+              <View
+                pointerEvents="none"
+                style={[styles.circle, styles.featureCircle, { backgroundColor: t.circle, opacity: t.circleOpacity }]}
+              />
+              <View style={[styles.featureTile, { backgroundColor: t.tileBg }]}>
+                <Icon name={feature.icon} size={22} color={t.tileFg} />
+              </View>
+              <Text style={[styles.featureTitle, { color: t.title }]}>{feature.title}</Text>
+              <Text style={[styles.featureText, { color: t.text, opacity: t.textOpacity }]}>{feature.text}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function GoodToKnow() {
+  return (
+    <View style={styles.infoSection}>
+      <View style={styles.tipCard}>
+        <View style={styles.tipTile}>
+          <Icon name="timer-sand" size={22} color={C.textPrimary} />
+        </View>
+        <View style={styles.grow}>
+          <Text style={styles.fieldTitle}>Good to know</Text>
+          <Text style={styles.body}>
+            Drivers set how long they wait at the pickup point, so arrive a few minutes early.
+          </Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function AboutDetails() {
+  return (
+    <View>
+      <HowItWorks />
+      <WhatYouSee />
+      <GoodToKnow />
+    </View>
+  );
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatDisplayDate(value) {
+  const d = parseLocalDate(value);
+  if (!d) return value;
+  return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+/* Soft circles behind the page header */
+function BackdropCircles() {
+  return (
+    <View pointerEvents="none" style={styles.backdrop}>
+      <View style={[styles.circle, styles.circleBig]} />
+      <View style={[styles.circle, styles.circleMid]} />
+      <View style={[styles.circle, styles.circleSmall]} />
+    </View>
+  );
+}
+
+/* Small circles inside the teal cards (clipped to the card's corners) */
+function PanelCircles() {
+  return (
+    <View pointerEvents="none" style={styles.panelCircles}>
+      <View style={[styles.circle, styles.panelCircleA]} />
+      <View style={[styles.circle, styles.panelCircleB]} />
+      <View style={[styles.circle, styles.panelDot]} />
     </View>
   );
 }
@@ -513,30 +698,6 @@ function FilterPanel({ open, filters, onChange, onClear, acFilterAvailable, vehi
   );
 }
 
-function JourneySummary({ journey, onEdit }) {
-  return (
-    <PressScale label={journey
-      ? `Edit search, ${journey.from} to ${journey.to}, ${journey.date}, ${journey.passengers} ${journey.passengers === 1 ? 'passenger' : 'passengers'}`
-      : 'Search for rides'} onPress={onEdit} style={styles.summary}>
-      <View style={styles.iconTile}>
-        <Icon name={journey ? 'map-marker-path' : 'magnify'} size={21} color={C.primary} />
-      </View>
-      <View style={styles.summaryCopy}>
-        <Text style={styles.onTealStrong}>{journey ? `${journey.from} → ${journey.to}` : 'Find your ride'}</Text>
-        {journey && (
-          <Text style={styles.onTealCaption}>
-            {journey.date} · {journey.passengers} {journey.passengers === 1 ? 'passenger' : 'passengers'}
-          </Text>
-        )}
-      </View>
-      <View style={styles.summaryEdit}>
-        <Icon name={journey ? 'pencil-outline' : 'chevron-down'} size={19} color={C.primary} />
-        <Text style={styles.fieldTitle}>{journey ? 'Edit search' : 'Open search'}</Text>
-      </View>
-    </PressScale>
-  );
-}
-
 export default function ResultsScreen({ route }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -560,7 +721,7 @@ export default function ResultsScreen({ route }) {
   const [rides, setRides] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(true);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [apiError, setApiError] = useState('');
   const [navigatingRideId, setNavigatingRideId] = useState(null);
@@ -574,7 +735,6 @@ export default function ResultsScreen({ route }) {
   // Filters
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
-  const [submittedJourney, setSubmittedJourney] = useState(null);
 
   const minimumDate = useMemo(() => getTodayLocalDate(), []);
 
@@ -669,7 +829,6 @@ export default function ResultsScreen({ route }) {
 
     setSearchError('');
     setApiError('');
-    setSubmittedJourney({ from, to, date: cleanDate, passengers });
     setHasSearched(true);
     setSearchOpen(false);
     setLoading(true);
@@ -697,7 +856,7 @@ export default function ResultsScreen({ route }) {
     } finally {
       setLoading(false);
     }
-  }, [from, to, fromCoords, toCoords, date, passengers, showToast]);
+  }, [fromCoords, toCoords, date, passengers, showToast]);
 
   /* -------------------------------------------------------
      FILTER CALCULATION
@@ -864,96 +1023,126 @@ export default function ResultsScreen({ route }) {
 
   const header = (
     <SafeAreaView edges={['top']}>
-      <View style={styles.pageHeading}>
-        <Text style={styles.pageTitle} accessibilityRole="header">Explore</Text>
-        <Text style={styles.body}>Search for a ride</Text>
-      </View>
+      <BackdropCircles />
 
       {searchOpen ? (
-        <View style={styles.searchPanel}>
-          <View style={styles.panelHeading}>
-            <View style={styles.iconTile}>
-              <Icon name="map-search-outline" size={21} color={C.primary} />
-            </View>
+        <>
+          <View style={styles.headerRow}>
             <View style={styles.grow}>
-              <Text style={styles.onTealStrong} accessibilityRole="header">Find your ride</Text>
-              <Text style={styles.onTealCaption}>Search for places or pick them on the map</Text>
+              <Text style={styles.pageTitle} accessibilityRole="header">Explore</Text>
+              <Text style={styles.subtitle}>Your next journey starts here.</Text>
             </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close search"
-              onPress={() => setSearchOpen(false)} style={styles.tealControl}
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings"
+              onPress={() => router.push('/settings')}
+              style={[styles.settingsButton, styles.settingsOnTeal]}
             >
-              <Icon name="chevron-up" size={23} color={C.surface} />
+              <Text style={[styles.settingsText, styles.settingsTextOnTeal]}>Settings</Text>
             </Pressable>
           </View>
 
-          <View style={styles.locationStack}>
-            <PlaceInput {...locationProps('origin', from, fromCoords, setFrom, setFromCoords)} />
-            <Pressable accessibilityRole="button" accessibilityLabel="Swap origin and destination"
-              onPress={swapLocations} style={styles.swap}
-            >
-              <Icon name="swap-vertical" size={21} color={C.primary} />
-            </Pressable>
-            <PlaceInput {...locationProps('destination', to, toCoords, setTo, setToCoords)} />
-          </View>
+          <View style={styles.searchPanel}>
+            <PanelCircles />
 
-          <View style={styles.tripControls}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Select travel date, ${date}`}
-              onPress={() => setShowDatePicker(true)} style={styles.dateControl}
-            >
-              <Icon name="calendar-month-outline" size={21} color={C.primary} />
+            <View style={styles.panelHeading}>
               <View style={styles.grow}>
-                <Text style={styles.caption}>Travel date</Text>
-                <Text style={styles.fieldTitle}>{date}</Text>
+                <Text style={styles.panelTitle} accessibilityRole="header">Find your ride</Text>
+                <Text style={styles.panelCaption}>Choose where you want to go</Text>
               </View>
-              <Icon name="chevron-down" size={18} color={C.primary} />
-            </Pressable>
-            <View style={styles.passengerControl}>
-              <View style={styles.grow}>
-                <Text style={styles.fieldTitle}>Passengers</Text>
-                <Text style={styles.caption}>Seats needed</Text>
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Remove one passenger"
-                accessibilityState={{ disabled: passengers <= 1 }} disabled={passengers <= 1}
-                onPress={() => setPassengers((count) => Math.max(1, count - 1))}
-                style={[styles.step, passengers <= 1 && styles.stepDisabled]}
+              <Pressable accessibilityRole="button" accessibilityLabel="Close search"
+                onPress={() => setSearchOpen(false)} style={styles.closeControl}
               >
-                <Icon name="minus" size={20} color={C.primary} />
-              </Pressable>
-              <Text style={styles.passengerCount} accessibilityLiveRegion="polite">{passengers}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Add one passenger"
-                accessibilityState={{ disabled: passengers >= 12 }} disabled={passengers >= 12}
-                onPress={() => setPassengers((count) => Math.min(12, count + 1))}
-                style={[styles.step, passengers >= 12 && styles.stepDisabled]}
-              >
-                <Icon name="plus" size={20} color={C.primary} />
+                <Icon name="chevron-up" size={23} color={C.primary} />
               </Pressable>
             </View>
-          </View>
 
-          {showDatePicker && (
-            <DateTimePicker value={selectedCalendarDate} mode="date" display="default"
-              minimumDate={minimumDate} onChange={handleDateChange}
-            />
-          )}
-          {searchError ? (
-            <View style={styles.validation} accessibilityLiveRegion="polite">
-              <Icon name="alert-circle-outline" size={20} color={C.danger} />
-              <Text style={[styles.body, styles.grow]}>{searchError}</Text>
+            <View style={styles.locationStack}>
+              <PlaceInput {...locationProps('origin', from, fromCoords, setFrom, setFromCoords)} />
+              <Pressable accessibilityRole="button" accessibilityLabel="Swap origin and destination"
+                onPress={swapLocations} style={styles.swap}
+              >
+                <Icon name="swap-vertical" size={21} color={C.textPrimary} />
+              </Pressable>
+              <PlaceInput {...locationProps('destination', to, toCoords, setTo, setToCoords)} />
             </View>
-          ) : null}
-          <PressScale label="Search available rides" onPress={handleSearch} disabled={loading}
-            state={{ busy: loading }} style={[styles.action, loading && styles.actionDisabled]}
-          >
-            {loading ? (
-              <ActivityIndicator color={C.textPrimary} />
-            ) : (
-              <Icon name="magnify" size={21} color={C.textPrimary} />
+
+            <View style={styles.tripControls}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Select travel date, ${date}`}
+                onPress={() => setShowDatePicker(true)} style={styles.dateControl}
+              >
+                <Text style={styles.dateLabel}>Travel date</Text>
+                <Text style={styles.dateValue}>{formatDisplayDate(date)}</Text>
+              </Pressable>
+              <View style={styles.passengerControl}>
+                <Text style={styles.caption}>Passengers</Text>
+                <View style={styles.passengerRow}>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Remove one passenger"
+                    accessibilityState={{ disabled: passengers <= 1 }} disabled={passengers <= 1}
+                    onPress={() => setPassengers((count) => Math.max(1, count - 1))}
+                    style={[styles.step, passengers <= 1 && styles.stepDisabled]}
+                  >
+                    <Icon name="minus" size={20} color={C.primary} />
+                  </Pressable>
+                  <Text style={styles.passengerCount} accessibilityLiveRegion="polite">{passengers}</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Add one passenger"
+                    accessibilityState={{ disabled: passengers >= 12 }} disabled={passengers >= 12}
+                    onPress={() => setPassengers((count) => Math.min(12, count + 1))}
+                    style={[styles.step, passengers >= 12 && styles.stepDisabled]}
+                  >
+                    <Icon name="plus" size={20} color={C.primary} />
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+
+            {showDatePicker && (
+              <DateTimePicker value={selectedCalendarDate} mode="date" display="default"
+                minimumDate={minimumDate} onChange={handleDateChange}
+              />
             )}
-            <Text style={styles.actionText}>Search rides</Text>
+            {searchError ? (
+              <View style={styles.validation} accessibilityLiveRegion="polite">
+                <Icon name="alert-circle-outline" size={20} color={C.danger} />
+                <Text style={[styles.body, styles.grow]}>{searchError}</Text>
+              </View>
+            ) : null}
+            <PressScale label="Search available rides" onPress={handleSearch} disabled={loading}
+              state={{ busy: loading }} style={[styles.action, loading && styles.actionDisabled]}
+            >
+              {loading ? (
+                <ActivityIndicator color={C.textPrimary} />
+              ) : (
+                <Icon name="magnify" size={21} color={C.textPrimary} />
+              )}
+              <Text style={styles.actionText}>Search rides</Text>
+            </PressScale>
+          </View>
+        </>
+      ) : (
+        <View style={styles.summaryCard}>
+          <PanelCircles />
+          <View style={styles.collapsedTop}>
+            <View style={styles.grow}>
+              <Text style={styles.collapsedTitle} accessibilityRole="header">Explore</Text>
+              <Text style={styles.summaryMeta}>
+                {hasSearched ? 'Change your route, date or seats.' : 'Find a ride already heading your way.'}
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings"
+              onPress={() => router.push('/settings')} style={styles.settingsButton}
+            >
+              <Text style={styles.settingsText}>Settings</Text>
+            </Pressable>
+          </View>
+          <PressScale
+            label={hasSearched ? 'Edit search' : 'Search rides'}
+            onPress={() => setSearchOpen(true)}
+            state={{ expanded: false }}
+            style={[styles.action, styles.fullButton, hasSearched && styles.editButton]}
+          >
+            <Icon name={hasSearched ? 'pencil-outline' : 'magnify'} size={20} color={C.textPrimary} />
+            <Text style={styles.actionText}>{hasSearched ? 'Edit search' : 'Search rides'}</Text>
           </PressScale>
         </View>
-      ) : (
-        <JourneySummary journey={submittedJourney} onEdit={() => setSearchOpen(true)} />
       )}
 
       {hasSearched && !loading && !apiError && (
@@ -970,10 +1159,10 @@ export default function ResultsScreen({ route }) {
             <Pressable accessibilityRole="button"
               accessibilityLabel={activeFilterCount ? `Filters, ${activeFilterCount} active` : 'Filters'}
               accessibilityState={{ expanded: filtersOpen }} onPress={() => setFiltersOpen((open) => !open)}
-              style={[styles.filtersButton, (filtersOpen || activeFilterCount > 0) && styles.filterSelected]}
+              style={styles.filtersButton}
             >
-              <Icon name="tune-variant" size={19} color={C.primary} />
-              <Text style={styles.fieldTitle}>Filters</Text>
+              <Icon name="tune-variant" size={19} color={C.surface} />
+              <Text style={styles.filtersText}>Filters</Text>
               {activeFilterCount > 0 && <Text style={styles.filterCount}>{activeFilterCount}</Text>}
             </Pressable>
           </View>
@@ -992,18 +1181,22 @@ export default function ResultsScreen({ route }) {
     <SearchNotice icon="wifi-off" title="Couldn't search rides" message={apiError}
       action="Try again" onAction={handleSearch} error
     />
-  ) : !hasSearched ? (
-    <SearchNotice icon="map-marker-path" title="Plan your next ride"
-      message="Choose an origin, destination, and date to find a ride."
-    />
-  ) : (
+  ) : !hasSearched ? null : (
     <SearchNotice
-      icon={filteredOut ? 'filter-off-outline' : 'car-off'}
+      icon="filter-off-outline"
+      badge={filteredOut ? null : '0 rides'}
       title={filteredOut ? 'No rides match your filters' : 'No rides found'}
-      message={filteredOut ? 'Clear your filters to see more rides.' : 'Try a different travel date or change your pickup or destination.'}
+      message={filteredOut ? 'Clear your filters to see more rides.' : 'Try a different date or location to find your next ride.'}
       action={filteredOut ? 'Clear filters' : 'Change search'}
       onAction={filteredOut ? clearFilters : () => setSearchOpen(true)}
     />
+  );
+
+  const footer = loading ? null : (
+    <View style={styles.footer}>
+      <Hero />
+      {!hasSearched && <AboutDetails />}
+    </View>
   );
 
   return (
@@ -1014,6 +1207,7 @@ export default function ResultsScreen({ route }) {
       keyExtractor={(item, index) => String(item.id ?? item._id ?? `ride-${index}`)}
       ListHeaderComponent={header}
       ListEmptyComponent={emptyComponent}
+      ListFooterComponent={footer}
       accessibilityState={{ busy: loading }}
       renderItem={renderItem}
       showsVerticalScrollIndicator={false}
@@ -1025,10 +1219,9 @@ export default function ResultsScreen({ route }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background },
   content: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: SP.lg, paddingTop: SP.lg },
-  pageHeading: { marginBottom: SP.lg },
-  pageTitle: { color: C.textPrimary, fontSize: 28, fontWeight: '800', marginBottom: SP.xs },
+  pageTitle: { color: C.textPrimary, fontSize: 28, fontWeight: '800' },
   sectionTitle: { color: C.textPrimary, fontSize: 21, fontWeight: '700' },
-  body: { color: C.textSecondary, fontSize: 14 },
+  body: { color: C.textSecondary, fontSize: 14, lineHeight: 20 },
   caption: { color: C.textSecondary, fontSize: 12 },
   strong: { color: C.textPrimary, fontWeight: '800' },
   grow: { flex: 1, minWidth: 0 },
@@ -1037,59 +1230,107 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: R.sm, backgroundColor: C.secondary,
     alignItems: 'center', justifyContent: 'center',
   },
-  searchPanel: { backgroundColor: C.primary, borderRadius: 20, padding: SP.lg, marginBottom: SP.lg },
+
+  /* Hero image */
+  hero: {
+    backgroundColor: C.secondary, borderRadius: 24, overflow: 'hidden', alignItems: 'center',
+    paddingTop: SP.lg, paddingBottom: SP.lg, paddingHorizontal: SP.lg, marginBottom: SP.lg,
+  },
+  heroRing: { width: 150, height: 150, top: -60, left: -40, backgroundColor: C.surface, opacity: 0.55 },
+  heroDot: { width: 16, height: 16, top: 26, right: 30, backgroundColor: C.accent, opacity: 0.9 },
+  heroImage: { width: '100%', height: 220 },
+  heroTitle: {
+    color: C.textPrimary, fontSize: 20, fontWeight: '800', textAlign: 'center', marginTop: SP.md,
+  },
+
+  /* Header */
+  headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.md, marginBottom: SP.lg },
+  subtitle: { color: C.textSecondary, fontSize: 14, marginTop: SP.xs },
+  settingsButton: {
+    minHeight: 40, paddingHorizontal: SP.md, justifyContent: 'center',
+    borderRadius: R.pill, backgroundColor: C.secondary,
+  },
+  settingsOnTeal: { backgroundColor: C.primary },
+  settingsText: { color: C.primary, fontSize: 13, fontWeight: '700' },
+  settingsTextOnTeal: { color: C.surface },
+
+  /* Decorative circles */
+  backdrop: { position: 'absolute', top: -SP.lg, left: 0, right: 0, height: 260 },
+  circle: { position: 'absolute', borderRadius: 999 },
+  circleBig: { width: 200, height: 200, top: -70, right: -90, backgroundColor: C.secondary, opacity: 0.85 },
+  circleMid: { width: 84, height: 84, top: 120, left: -46, backgroundColor: C.secondary, opacity: 0.6 },
+  circleSmall: { width: 22, height: 22, top: 64, right: 56, backgroundColor: C.accent, opacity: 0.8 },
+  panelCircles: { ...StyleSheet.absoluteFillObject, borderRadius: 24, overflow: 'hidden' },
+  panelCircleA: { width: 170, height: 170, top: -70, right: -50, backgroundColor: C.surface, opacity: 0.08 },
+  panelCircleB: { width: 110, height: 110, bottom: -40, left: -30, backgroundColor: C.accent, opacity: 0.22 },
+  panelDot: { width: 14, height: 14, top: 22, right: 78, backgroundColor: C.accent, opacity: 0.9 },
+
+  /* Search panel (teal) */
+  searchPanel: {
+    backgroundColor: C.primary, borderRadius: 24, padding: SP.lg, marginBottom: SP.lg,
+  },
   panelHeading: { flexDirection: 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md },
-  onTealStrong: { color: C.surface, fontSize: 17, fontWeight: '700' },
-  onTealCaption: { color: C.surface, fontSize: 12, marginTop: SP.xs },
-  tealControl: {
+  panelTitle: { color: C.surface, fontSize: 20, fontWeight: '800' },
+  panelCaption: { color: C.surface, opacity: 0.85, fontSize: 12, marginTop: 2 },
+  closeControl: {
     width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: C.border, borderRadius: R.sm,
+    borderRadius: R.sm, backgroundColor: C.secondary,
   },
   locationStack: { zIndex: 2 },
   swap: {
-    width: 44, height: 44, marginVertical: SP.xs, alignSelf: 'center',
-    alignItems: 'center', justifyContent: 'center', borderRadius: R.pill, backgroundColor: C.secondary,
+    width: 40, height: 40, marginVertical: -10, marginRight: SP.lg, alignSelf: 'flex-end', zIndex: 3,
+    alignItems: 'center', justifyContent: 'center', borderRadius: R.pill, backgroundColor: C.accent,
+    borderWidth: 3, borderColor: C.primary,
   },
   tripControls: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, marginTop: SP.md },
   dateControl: {
-    flexGrow: 1, flexBasis: 136, minHeight: 52, backgroundColor: C.surface,
-    flexDirection: 'row', alignItems: 'center', gap: SP.sm, padding: SP.sm, borderRadius: R.sm,
+    flexGrow: 1, flexBasis: 136, minHeight: 64, backgroundColor: C.secondary,
+    justifyContent: 'center', gap: 2, padding: SP.md, borderRadius: R.md,
   },
+  dateLabel: { color: C.primary, fontSize: 12, fontWeight: '600' },
+  dateValue: { color: C.textPrimary, fontSize: 15, fontWeight: '800' },
   passengerControl: {
-    flexGrow: 1, flexBasis: 195, minHeight: 52, backgroundColor: C.surface,
-    flexDirection: 'row', alignItems: 'center', gap: SP.xs, padding: SP.xs, paddingLeft: SP.sm, borderRadius: R.sm,
+    flexGrow: 1, flexBasis: 170, minHeight: 64, backgroundColor: C.surface,
+    justifyContent: 'center', gap: 2, paddingVertical: SP.sm, paddingHorizontal: SP.md, borderRadius: R.md,
   },
+  passengerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   fieldTitle: { color: C.textPrimary, fontSize: 14, fontWeight: '700' },
-  passengerCount: { color: C.textPrimary, fontSize: 15, fontWeight: '700', minWidth: 24, textAlign: 'center' },
-  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: R.sm, backgroundColor: C.secondary },
+  passengerCount: { color: C.textPrimary, fontSize: 17, fontWeight: '800', minWidth: 28, textAlign: 'center' },
+  step: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: R.pill, backgroundColor: C.secondary },
   stepDisabled: { backgroundColor: C.disabled },
   validation: {
     flexDirection: 'row', alignItems: 'center', gap: SP.sm, padding: SP.md, backgroundColor: C.dangerSurface,
     borderRadius: R.sm, marginTop: SP.md,
   },
+
+  /* Collapsed card: shown before and after a search */
+  summaryCard: {
+    backgroundColor: C.primary, borderRadius: 24, padding: SP.lg, marginBottom: SP.lg, gap: SP.xs,
+  },
+  collapsedTop: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.md },
+  collapsedTitle: { color: C.surface, fontSize: 28, fontWeight: '800' },
+  summaryMeta: { color: C.surface, opacity: 0.9, fontSize: 14, marginTop: SP.xs },
+  fullButton: { alignSelf: 'stretch', marginTop: SP.md },
+  editButton: { backgroundColor: C.secondary },
+
+  /* Buttons: orange accent */
   action: {
     minHeight: 48, marginTop: SP.md, paddingVertical: SP.sm, paddingHorizontal: SP.md, backgroundColor: C.accent,
-    flexDirection: 'row', gap: SP.sm, alignItems: 'center', justifyContent: 'center', borderRadius: R.sm,
+    flexDirection: 'row', gap: SP.sm, alignItems: 'center', justifyContent: 'center', borderRadius: R.md,
   },
   actionText: { color: C.textPrimary, fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   actionDisabled: { backgroundColor: C.disabled },
-  summary: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.sm,
-    padding: SP.md, borderRadius: R.md, backgroundColor: C.primary, marginBottom: SP.lg,
-  },
-  summaryCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 135 },
-  summaryEdit: {
-    minHeight: 44, backgroundColor: C.secondary, borderRadius: R.sm, paddingHorizontal: SP.sm,
-    flexDirection: 'row', alignItems: 'center', gap: SP.xs,
-  },
+
   resultsHeader: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, marginBottom: SP.md },
   filtersButton: {
     minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SP.xs,
-    paddingHorizontal: SP.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.sm,
+    paddingHorizontal: SP.lg, backgroundColor: C.primary, borderRadius: R.md,
   },
+  filtersText: { color: C.surface, fontSize: 14, fontWeight: '700' },
   filterCount: {
-    backgroundColor: C.primary, color: C.surface, fontSize: 12, fontWeight: '700',
+    backgroundColor: C.accent, color: C.textPrimary, fontSize: 12, fontWeight: '700',
     textAlign: 'center', minWidth: 22, paddingHorizontal: SP.xs, paddingVertical: SP.xs, borderRadius: R.pill,
+    overflow: 'hidden',
   },
   filterPanel: {
     gap: SP.md, padding: SP.lg, borderWidth: 1, borderColor: C.border,
@@ -1103,6 +1344,16 @@ const styles = StyleSheet.create({
   filterDisabled: { opacity: 0.55 },
   filterText: { color: C.textPrimary, fontSize: 13, fontWeight: '600' },
   clearFilters: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+
+  /* Empty state badge */
+  noticeBadge: {
+    paddingVertical: SP.md, paddingHorizontal: SP.xl, borderRadius: R.md,
+    backgroundColor: C.secondary, marginBottom: SP.xs,
+  },
+  noticeBadgeText: { color: C.primary, fontSize: 18, fontWeight: '700' },
+  footer: { marginTop: SP.sm },
+
+  /* Ride card (unchanged) */
   rideCard: {
     padding: SP.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
     borderRadius: 20, marginBottom: SP.lg,
@@ -1156,5 +1407,50 @@ const styles = StyleSheet.create({
   },
   errorIcon: { backgroundColor: C.dangerSurface },
   noticeMessage: { color: C.textSecondary, textAlign: 'center', fontSize: 14 },
-  noticeAction: { minWidth: 144 },
+  noticeAction: { alignSelf: 'stretch' },
+
+  /* Details (before first search) */
+  infoSection: { marginBottom: SP.lg },
+  sectionHeading: { gap: SP.xs, marginBottom: SP.md },
+  stepsCard: {
+    backgroundColor: C.primary, borderRadius: 24, paddingVertical: SP.xl, paddingHorizontal: SP.md,
+  },
+  stepsRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  stepsConnector: {
+    position: 'absolute', top: 32, left: '17%', right: '17%', height: 0,
+    borderTopWidth: 2, borderStyle: 'dashed', borderColor: C.surface, opacity: 0.45,
+  },
+  stepItem: { flex: 1, alignItems: 'center', gap: 2 },
+  stepCircle: {
+    width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center',
+    marginBottom: SP.sm,
+  },
+  stepCount: {
+    position: 'absolute', top: -4, right: -4, width: 22, height: 22, borderRadius: 11,
+    backgroundColor: C.primary, borderWidth: 2, borderColor: C.surface,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  stepCountText: { color: C.surface, fontSize: 11, fontWeight: '800' },
+  stepTitle: { color: C.surface, fontSize: 16, fontWeight: '800' },
+  stepHint: { color: C.surface, opacity: 0.8, fontSize: 12, textAlign: 'center' },
+  featureGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.md },
+  featureCard: {
+    flexGrow: 1, flexBasis: 150, minHeight: 168, gap: SP.xs, padding: SP.lg,
+    borderRadius: 24, overflow: 'hidden',
+  },
+  featureCircle: { width: 96, height: 96, top: -30, right: -30 },
+  featureTile: {
+    width: 44, height: 44, borderRadius: R.md, alignItems: 'center', justifyContent: 'center',
+    marginBottom: SP.xs,
+  },
+  featureTitle: { fontSize: 16, fontWeight: '800' },
+  featureText: { fontSize: 13, lineHeight: 19 },
+  tipCard: {
+    flexDirection: 'row', gap: SP.md, alignItems: 'center', padding: SP.lg,
+    backgroundColor: C.warningSurface, borderRadius: 24,
+  },
+  tipTile: {
+    width: 44, height: 44, borderRadius: R.md, backgroundColor: C.accent,
+    alignItems: 'center', justifyContent: 'center',
+  },
 });

@@ -88,10 +88,13 @@ export const legacyPlaceInputColors = {
 };
 
 // Fresh Mobility is opt-in while legacy screens migrate to the approved palette.
+const freshMobilityMint = '#D9F4EB';
+
 export const freshMobility = {
   primary: '#167D8D',
   accent: '#FFB45B',
-  secondary: '#D9F4EB',
+  secondary: freshMobilityMint,
+  searchAction: freshMobilityMint,
   background: '#F5FAF9',
   surface: colors.white,
   textPrimary: '#202D32',
@@ -102,7 +105,7 @@ export const freshMobility = {
   danger: '#DC3545',
   warning: '#FFB45B',
   disabled: '#CBD5D8',
-  successSurface: '#D9F4EB',
+  successSurface: freshMobilityMint,
   warningSurface: '#FFF0D8',
   dangerSurface: '#FDE9E7',
   warningForeground: '#844C13',
