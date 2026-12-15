@@ -75,6 +75,39 @@ successText: '#166534',
 warningText: '#B45309',
 };
 
+// Keep the original place input colors for screens using its default appearance.
+export const legacyPlaceInputColors = {
+  blue: '#1F6FEB',
+  placeholder: '#9AA7B4',
+  border: '#E3E9EF',
+  muted: '#6B7B8C',
+  text: '#12263A',
+  success: '#1F9D63',
+  control: '#F1F5F9',
+  divider: '#EEF2F6',
+};
+
+// Fresh Mobility is opt-in while legacy screens migrate to the approved palette.
+export const freshMobility = {
+  primary: '#167D8D',
+  accent: '#FFB45B',
+  secondary: '#D9F4EB',
+  background: '#F5FAF9',
+  surface: colors.white,
+  textPrimary: '#202D32',
+  textSecondary: '#52636A',
+  subtleSurface: '#EAF3F1',
+  border: '#B9D5D0',
+  success: '#16835D',
+  danger: '#DC3545',
+  warning: '#FFB45B',
+  disabled: '#CBD5D8',
+  successSurface: '#D9F4EB',
+  warningSurface: '#FFF0D8',
+  dangerSurface: '#FDE9E7',
+  warningForeground: '#844C13',
+};
+
 export default colors;
 
 

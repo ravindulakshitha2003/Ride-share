@@ -1,11 +1,7 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   FlatList,
-  Image,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -13,168 +9,21 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
 import PlaceInput from '../../components/map/PlaceInput';
+import { MAX_W, PressScale, R, SP, ShimmerCard, SkelBox } from '../../components/ui';
 import { setMapPickerSelectionHandler } from '../../context/mapNavigation';
 import { searchAvailableRides } from '../../api/rideService';
-import { colors as C } from '../../thema/newcolros';
+import { freshMobility as C } from '../../theme/colors';
 import { useToast } from '../../context/ToastContext';
-
-const R = { sm: 12, md: 16, lg: 24, xl: 28, pill: 999 };
-const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
-const MAX_W = 560;
 
 const DEFAULT_MAP_CENTER = {
   latitude: 6.9271,
   longitude: 79.8612,
 };
 
-const SHADOW = Platform.select({
-  ios: {
-    shadowColor: C.shadow,
-    shadowOpacity: 0.06,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  android: { elevation: 2, shadowColor: C.shadow },
-  default: {},
-});
-
-/* =======================================================
-   ANIMATION WRAPPER
-======================================================= */
-function PressScale({
-  onPress,
-  disabled,
-  style,
-  children,
-  label,
-  role = 'button',
-  state,
-  pressedStyle,
-}) {
-  const scale = useRef(new Animated.Value(1)).current;
-
-  function animateTo(value) {
-    Animated.spring(scale, {
-      toValue: value,
-      useNativeDriver: true,
-      speed: 40,
-      bounciness: 4,
-    }).start();
-  }
-
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      onPressIn={() => animateTo(0.97)}
-      onPressOut={() => animateTo(1)}
-      accessibilityRole={role}
-      accessibilityLabel={label}
-      accessibilityState={{ ...state, disabled: Boolean(disabled) }}
-    >
-      {({ pressed }) => (
-        <Animated.View style={[style, pressed && pressedStyle, { transform: [{ scale }] }]}>
-          {children}
-        </Animated.View>
-      )}
-    </Pressable>
-  );
-}
-
-/* =======================================================
-   PRE-SEARCH WELCOME SECTION
-======================================================= */
-function PreSearchWelcome() {
-  return (
-    <View style={welcomeStyles.container}>
-      <View style={welcomeStyles.heroCard}>
-        <Image
-          source={require('../../assets/routemate-hero.png')}
-          style={welcomeStyles.heroImage}
-          resizeMode="cover"
-        />
-        <View style={welcomeStyles.heroBody}>
-          <View style={welcomeStyles.heroBadge}>
-            <Icon name="compass-outline" size={14} color={C.primaryStrong} />
-            <Text style={welcomeStyles.heroBadgeText}>YOUR JOURNEY STARTS HERE</Text>
-          </View>
-          <View style={welcomeStyles.heroCopy}>
-            <Text style={welcomeStyles.heroTitle}>Where would you like to go?</Text>
-            <Text style={welcomeStyles.heroSubtitle}>
-              Find a ride, share the journey, and make every trip easier.
-            </Text>
-          </View>
-          <View style={welcomeStyles.routeDecoration}>
-            <View style={welcomeStyles.routePoint}>
-              <Icon name="map-marker" size={17} color={C.onSuccess} />
-            </View>
-            <View style={welcomeStyles.routeLine} />
-            <View style={welcomeStyles.routePointEnd}>
-              <Icon name="flag-checkered" size={15} color={C.primaryStrong} />
-            </View>
-            <View style={welcomeStyles.routeCar}>
-              <Icon name="car-side" size={25} color={C.onPrimary} />
-            </View>
-          </View>
-        </View>
-      </View>
-
-      <View style={welcomeStyles.introRow}>
-        <View style={welcomeStyles.introIcon}>
-          <Icon name="map-search-outline" size={22} color={C.primaryStrong} />
-        </View>
-        <View style={welcomeStyles.introCopy}>
-          <Text style={welcomeStyles.introTitle}>Plan your next ride</Text>
-          <Text style={welcomeStyles.introText}>
-            Enter your starting point and destination in the search form above.
-          </Text>
-        </View>
-      </View>
-
-      <View style={welcomeStyles.featureGrid}>
-        <View style={welcomeStyles.featureCard}>
-          <View style={[welcomeStyles.featureIcon, { backgroundColor: C.primaryLight }]}>
-            <Icon name="wallet-outline" size={21} color={C.primaryStrong} />
-          </View>
-          <Text style={welcomeStyles.featureTitle}>Save money</Text>
-          <Text style={welcomeStyles.featureText}>Share travel costs with others.</Text>
-        </View>
-
-        <View style={welcomeStyles.featureCard}>
-          <View style={[welcomeStyles.featureIcon, { backgroundColor: C.successLight }]}>
-            <Icon name="shield-check-outline" size={21} color={C.success} />
-          </View>
-          <Text style={welcomeStyles.featureTitle}>Travel safely</Text>
-          <Text style={welcomeStyles.featureText}>Review ride and driver details.</Text>
-        </View>
-
-        <View style={welcomeStyles.featureCard}>
-          <View style={[welcomeStyles.featureIcon, { backgroundColor: C.accentLight }]}>
-            <Icon name="leaf-outline" size={21} color={C.primaryStrong} />
-          </View>
-          <Text style={welcomeStyles.featureTitle}>Go greener</Text>
-          <Text style={welcomeStyles.featureText}>Make better use of every seat.</Text>
-        </View>
-      </View>
-
-      <View style={welcomeStyles.searchHint}>
-        <Icon name="arrow-up-circle-outline" size={20} color={C.primaryStrong} />
-        <Text style={welcomeStyles.searchHintText}>
-          Start by choosing your origin and destination above.
-        </Text>
-      </View>
-    </View>
-  );
-}
-
-/* =======================================================
-   HELPERS & FORMATTERS
-======================================================= */
 const VEHICLE_ICONS = {
   Car: 'car',
   Van: 'van-utility',
@@ -198,15 +47,6 @@ function formatPrice(amount, currency = 'LKR') {
   }
   const formatted = String(Math.round(Number(amount))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${currency === 'LKR' ? 'LKR' : currency} ${formatted}`;
-}
-
-function formatDuration(minutes) {
-  const total = Number(minutes);
-  if (!total || total < 1) return '';
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  if (h === 0) return `${m}m`;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
 function formatDistance(meters) {
@@ -349,23 +189,11 @@ function mapBackendRide(row, date) {
    CARD SUBCOMPONENTS
 ======================================================= */
 const TONES = {
-  primary: { bg: C.primaryLight, fg: C.primaryStrong },
-  green: { bg: C.successLight, fg: C.success },
-  grey: { bg: C.completedLight, fg: C.textSecondary },
-  amber: { bg: C.warningLight, fg: C.warning, labelColor: C.text },
+  primary: { bg: C.secondary, fg: C.primary, labelColor: C.textPrimary },
+  green: { bg: C.successSurface, fg: C.success, labelColor: C.textPrimary },
+  grey: { bg: C.subtleSurface, fg: C.textSecondary },
+  amber: { bg: C.warningSurface, fg: C.warningForeground, labelColor: C.textPrimary },
 };
-
-function InfoPill({ icon, label, tone = 'primary' }) {
-  const colors = TONES[tone] || TONES.primary;
-  return (
-    <View style={[cardStyles.pill, { backgroundColor: colors.bg }]}>
-      <Icon name={icon} size={15} color={colors.fg} />
-      <Text style={[cardStyles.pillText, { color: colors.labelColor ?? colors.fg }]}>
-        {label}
-      </Text>
-    </View>
-  );
-}
 
 /* Ride rules shown as small icons (keeps the card short and easy to scan) */
 const PREF_ICONS = [
@@ -377,9 +205,9 @@ const PREF_ICONS = [
 ];
 
 const PREF_TONES = {
-  allowed: { bg: C.successLight, fg: C.success, text: 'allowed' },
+  allowed: { ...TONES.green, text: 'allowed' },
   ask_first: { ...TONES.amber, text: 'ask first' },
-  not_allowed: { bg: C.errorLight, fg: C.error, labelColor: C.text, text: 'not allowed' },
+  not_allowed: { bg: C.dangerSurface, fg: C.danger, labelColor: C.textPrimary, text: 'not allowed' },
   neutral: { ...TONES.grey, text: '' },
 };
 
@@ -406,277 +234,188 @@ function getPreferenceIcons(preferences) {
   }).filter(Boolean);
 }
 
+function Pill({ icon, label, tone = TONES.primary }) {
+  return (
+    <View style={[styles.pill, { backgroundColor: tone.bg }]}>
+      <Icon name={icon} size={16} color={tone.fg} />
+      <Text style={styles.pillText}>{label}</Text>
+    </View>
+  );
+}
+
+function RouteStop({ label, place, destination = false }) {
+  return (
+    <View style={styles.routeStop}>
+      <View style={styles.routeRail}>
+        {!destination && <View style={styles.routeLine} />}
+        <View style={[styles.routeMarker, destination && styles.destinationMarker]}>
+          <Icon
+            name={destination ? 'map-marker' : 'circle-medium'}
+            size={destination ? 17 : 21}
+            color={destination ? C.surface : C.primary}
+          />
+        </View>
+      </View>
+      <View style={styles.routeCopy}>
+        <Text style={styles.caption}>{label}</Text>
+        <Text style={styles.place}>{place}</Text>
+      </View>
+    </View>
+  );
+}
+
+function BookingStat({ icon, count, noun }) {
+  return (
+    <View style={styles.bookingStat}>
+      <Icon name={icon} size={17} color={C.primary} />
+      <Text style={styles.bookingLabel}>
+        <Text style={styles.strong}>{count}</Text> {noun}{count === 1 ? '' : 's'}
+      </Text>
+    </View>
+  );
+}
+
 function RouteCard({ ride, onPress, isNavigating, navigationPending }) {
   const seats = Number(ride.seatsFree);
-  const pickupAway = formatDistance(ride.pickupDistanceMeters);
-  const rideDistance = formatDistance(ride.rideDistanceMeters);
-  const driverName = ride.driverName || '';
-  const driverInitial = driverName ? driverName.charAt(0).toUpperCase() : '?';
-  const prefIcons = getPreferenceIcons(ride.ridePreferences);
-
-  const seatLabel = Number.isFinite(seats)
+  const pickup = formatDistance(ride.pickupDistanceMeters);
+  const distance = formatDistance(ride.rideDistanceMeters);
+  const driver = ride.driverName || 'Driver';
+  const price = formatPrice(ride.pricePerSeat, ride.currency);
+  const stops = ride.intermediateStops.length;
+  const routeType = stops === 0 ? 'Direct' : `${stops} stop${stops === 1 ? '' : 's'}`;
+  const preferences = getPreferenceIcons(ride.ridePreferences);
+  const seatsLabel = Number.isFinite(seats)
     ? (seats <= 0 ? 'Full' : `${seats} seat${seats === 1 ? '' : 's'} left`)
     : null;
-  const stopCount = ride.intermediateStops.length;
-  const stopsLabel = stopCount === 0 ? 'Direct' : `${stopCount} stop${stopCount === 1 ? '' : 's'}`;
-  const accessibilityLabel = [
-    `${ride.from} to ${ride.to}`,
-    `Departs ${ride.departureTime}`,
-    `${formatPrice(ride.pricePerSeat, ride.currency)} per seat`,
-    rideDistance,
-    driverName ? `Driver: ${driverName}` : 'Driver',
-    seatLabel,
-    pickupAway && `Pickup ${pickupAway}`,
-    stopsLabel,
-    ...prefIcons.map((preference) => preference.label),
-    `${ride.requestCount} requests`,
-    `${ride.bookingCount} bookings`,
+
+  const spokenDetails = [
+    `${ride.from} to ${ride.to}`, `Departs ${ride.departureTime}`,
+    `${price} per seat`, distance, `Driver: ${driver}`, seatsLabel,
+    pickup && `Pickup ${pickup}`, routeType, ...preferences.map(({ label }) => label),
+    `${ride.requestCount} ${ride.requestCount === 1 ? 'request' : 'requests'}`,
+    `${ride.bookingCount} ${ride.bookingCount === 1 ? 'booking' : 'bookings'}`,
   ].filter(Boolean).join(', ');
 
   return (
-    <View style={cardStyles.card}>
-      <PressScale
-        onPress={onPress}
-        disabled={navigationPending}
-        label={accessibilityLabel}
-        style={cardStyles.cardPressArea}
-        pressedStyle={cardStyles.cardPressed}
-        state={{ busy: isNavigating }}
-      >
-        {/* Time + price */}
-        <View style={cardStyles.topRow}>
-          <View style={cardStyles.timeWrap}>
-            <View style={cardStyles.timeIcon}>
-              <Icon name="clock-outline" size={18} color={C.primaryStrong} />
-            </View>
-            <View style={cardStyles.timeCopy}>
-              <Text style={cardStyles.routeEyebrow}>DEPARTS</Text>
-              <Text style={cardStyles.departureTime}>{ride.departureTime}</Text>
-            </View>
+    <PressScale
+      label={spokenDetails}
+      accessibilityHint="Opens ride details"
+      disabled={navigationPending}
+      state={{ busy: isNavigating }}
+      onPress={onPress}
+      style={styles.rideCard}
+    >
+      <View style={styles.cardTop}>
+        <View style={styles.departure}>
+          <View style={styles.iconTile}>
+            <Icon name="clock-outline" size={20} color={C.primary} />
           </View>
-          <View style={cardStyles.priceBox}>
-            <Text style={cardStyles.price}>{formatPrice(ride.pricePerSeat, ride.currency)}</Text>
-            <Text style={cardStyles.perSeat}>per seat</Text>
+          <View style={styles.grow}>
+            <Text style={styles.caption}>Departs</Text>
+            <Text style={styles.departureValue}>{ride.departureTime}</Text>
           </View>
         </View>
+        <View style={styles.fare}>
+          <Text style={styles.fareValue}>{price}</Text>
+          <Text style={styles.caption}>per seat</Text>
+        </View>
+      </View>
 
-        {/* Origin -> destination */}
-        <View style={cardStyles.timeline}>
-          <View style={cardStyles.stop}>
-            <View style={cardStyles.dotCol}><View style={cardStyles.dotFrom} /></View>
-            <Text style={cardStyles.place}>{ride.from}</Text>
+      <View style={styles.routeBox}>
+        <RouteStop label="Origin" place={ride.from} />
+        <RouteStop label="Destination" place={ride.to} destination />
+        {distance ? (
+          <View style={styles.routeDistance}>
+            <Icon name="map-marker-distance" size={15} color={C.primary} />
+            <Text style={styles.caption}>{distance}</Text>
           </View>
-          <View style={cardStyles.stop}>
-            <View style={cardStyles.dotCol}><View style={cardStyles.line} /></View>
-            {rideDistance ? (
-              <View style={cardStyles.distanceTextWrap}>
-                <Text style={cardStyles.distanceText}>{rideDistance}</Text>
-              </View>
-            ) : null}
+        ) : null}
+      </View>
+
+      <View style={styles.driverRow}>
+        <View style={styles.driver}>
+          <View style={styles.avatar}>
+            {ride.driverName ? (
+              <Text style={styles.avatarLetter}>{ride.driverName.charAt(0).toUpperCase()}</Text>
+            ) : (
+              <Icon name="account-outline" size={21} color={C.primary} />
+            )}
           </View>
-          <View style={cardStyles.stop}>
-            <View style={cardStyles.dotCol}>
-              <Icon name="map-marker" size={20} color={C.primaryStrong} />
-            </View>
-            <Text style={cardStyles.place}>{ride.to}</Text>
+          <View style={styles.grow}>
+            <Text style={styles.driverName}>{driver}</Text>
+            {ride.driverName ? <Text style={styles.caption}>Driver</Text> : null}
           </View>
         </View>
+        {seatsLabel ? (
+          <Pill icon="seat-passenger" label={seatsLabel} tone={seats <= 2 ? TONES.amber : TONES.primary} />
+        ) : null}
+      </View>
 
-        {/* Driver */}
-        <View style={cardStyles.driverRow}>
-          <View style={cardStyles.driverAvatar}>
-            <Text style={cardStyles.driverInitial}>{driverInitial}</Text>
-          </View>
-          <View style={cardStyles.driverInfo}>
-            <Text style={cardStyles.driverName}>
-              {driverName || 'Driver'}
-            </Text>
-            <Text style={cardStyles.driverRole}>Driver</Text>
-          </View>
-          <Icon name="account-outline" size={18} color={C.textMuted} />
-        </View>
+      <View style={styles.wrapRow}>
+        {pickup ? <Pill icon="walk" label={`Pickup ${pickup}`} tone={TONES.grey} /> : null}
+        <Pill
+          icon={stops === 0 ? 'ray-start-end' : 'map-marker-path'}
+          label={routeType}
+          tone={stops === 0 ? TONES.green : TONES.primary}
+        />
+      </View>
 
-        {/* Key info chips */}
-        <View style={cardStyles.pillRow}>
-          {seatLabel ? (
-            <InfoPill
-              icon="seat-passenger"
-              label={seatLabel}
-              tone={seats <= 2 ? 'amber' : 'primary'}
-            />
-          ) : null}
-          {pickupAway ? <InfoPill icon="walk" label={`Pickup ${pickupAway}`} tone="grey" /> : null}
-          {stopCount === 0 ? (
-            <InfoPill icon="ray-start-end" label="Direct" tone="grey" />
-          ) : (
-            <InfoPill icon="map-marker-path" label={stopsLabel} />
-          )}
-        </View>
-
-        {/* Ride rules as icons */}
-        {prefIcons.length > 0 ? (
-          <View style={cardStyles.prefRow}>
-            <Text style={cardStyles.prefLabel}>RULES</Text>
-            {prefIcons.map((p) => (
-              <View
-                key={p.key}
-                style={[cardStyles.prefIcon, { backgroundColor: p.tone.bg }]}
-              >
-                <Icon name={p.icon} size={16} color={p.tone.fg} />
-                <Text style={[cardStyles.pillText, { color: p.tone.labelColor ?? p.tone.fg }]}>
-                  {p.label}
-                </Text>
+      {preferences.length > 0 && (
+        <View style={styles.preferenceRow}>
+          <Text style={styles.caption}>Ride preferences</Text>
+          <View style={styles.wrapRow}>
+            {preferences.map(({ key, icon, label, tone }) => (
+              <View key={key} accessible accessibilityLabel={label} style={[styles.preference, { backgroundColor: tone.bg }]}>
+                <Icon name={icon} size={18} color={tone.fg} />
               </View>
             ))}
           </View>
-        ) : null}
-
-        {/* Requests / bookings */}
-        <View style={cardStyles.activityRow}>
-          <View style={cardStyles.activityItem}>
-            <Icon name="account-clock-outline" size={17} color={C.primaryStrong} />
-            <Text style={cardStyles.activityText}>{ride.requestCount} requests</Text>
-          </View>
-          <View style={cardStyles.activityDivider} />
-          <View style={cardStyles.activityItem}>
-            <Icon name="ticket-confirmation-outline" size={17} color={C.success} />
-            <Text style={cardStyles.activityText}>{ride.bookingCount} bookings</Text>
-          </View>
-          <Icon name="chevron-right" size={20} color={C.primaryStrong} />
         </View>
+      )}
 
+      <View style={styles.bookingStats}>
+        <BookingStat icon="account-clock-outline" count={ride.requestCount} noun="request" />
+        <View style={styles.statsDivider} />
+        <BookingStat icon="ticket-confirmation-outline" count={ride.bookingCount} noun="booking" />
+      </View>
+
+      <View style={[styles.action, navigationPending && styles.actionDisabled]}>
+        <Text style={styles.actionText}>{isNavigating ? 'Opening ride details…' : 'View details'}</Text>
         {isNavigating ? (
-          <View style={cardStyles.openingRow}>
-            <ActivityIndicator size="small" color={C.primaryStrong} />
-            <Text style={cardStyles.openingText}>Opening ride details...</Text>
-          </View>
-        ) : null}
-      </PressScale>
-    </View>
+          <ActivityIndicator size="small" color={C.textPrimary} />
+        ) : (
+          <Icon name="chevron-right" size={20} color={C.textPrimary} />
+        )}
+      </View>
+    </PressScale>
   );
 }
 
 const MemoRouteCard = memo(RouteCard);
 
-/* =======================================================
-   LOADING SKELETON (compact card shape with a sky blue shimmer)
-======================================================= */
-const SKEL_BASE = C.primaryLight;
-const SKEL_STRONG = C.border;
-
-function SkelBox({ width, height, radius = 8, style }) {
-  return (
-    <View
-      style={[
-        { width, height, borderRadius: radius, backgroundColor: SKEL_BASE },
-        style,
-      ]}
-    />
-  );
-}
-
 function RideCardSkeleton() {
-  const sweep = useRef(new Animated.Value(0)).current;
-  const [cardWidth, setCardWidth] = useState(0);
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(sweep, {
-        toValue: 1,
-        duration: 1300,
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: true,
-      })
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [sweep]);
-
-  const bandWidth = Math.max(cardWidth * 0.6, 120);
-  const translateX = sweep.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-bandWidth, cardWidth + bandWidth],
-  });
-
   return (
-    <View
-      style={skelStyles.card}
-      onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View style={skelStyles.row}>
-        <SkelBox width={38} height={38} radius={12} style={{ backgroundColor: SKEL_STRONG }} />
-        <View style={{ marginLeft: SP.md, flex: 1 }}>
-          <SkelBox width={50} height={9} radius={4} />
-          <SkelBox width={96} height={18} radius={6} style={{ marginTop: 6 }} />
-        </View>
-        <View style={{ alignItems: 'flex-end' }}>
-          <SkelBox width={92} height={20} radius={7} style={{ backgroundColor: SKEL_STRONG }} />
-          <SkelBox width={44} height={10} radius={4} style={{ marginTop: 6 }} />
-        </View>
+    <ShimmerCard style={styles.skeleton} highlightColor={C.primary}>
+      <View style={styles.cardTop}>
+        <SkelBox width={110} height={42} color={C.subtleSurface} />
+        <SkelBox width={86} height={42} color={C.warningSurface} />
       </View>
-
-      <View style={{ marginTop: SP.xl }}>
-        <View style={skelStyles.row}>
-          <SkelBox width={14} height={14} radius={7} style={{ backgroundColor: SKEL_STRONG }} />
-          <SkelBox width="55%" height={15} radius={6} style={{ marginLeft: SP.md }} />
-        </View>
-        <View style={skelStyles.skelLine} />
-        <View style={skelStyles.row}>
-          <SkelBox width={14} height={14} radius={7} style={{ backgroundColor: SKEL_STRONG }} />
-          <SkelBox width="68%" height={15} radius={6} style={{ marginLeft: SP.md }} />
-        </View>
+      <View style={styles.routeBox}>
+        <SkelBox width="68%" height={30} color={C.surface} />
+        <SkelBox width="76%" height={30} color={C.surface} style={styles.skeletonGap} />
       </View>
-
-      <View style={[skelStyles.row, { marginTop: SP.lg }]}>
-        <SkelBox width={34} height={34} radius={17} style={{ backgroundColor: SKEL_STRONG }} />
-        <View style={{ marginLeft: SP.md, flex: 1 }}>
-          <SkelBox width="35%" height={13} radius={5} />
-          <SkelBox width={40} height={9} radius={4} style={{ marginTop: 5 }} />
-        </View>
-      </View>
-
-      <View style={[skelStyles.row, { marginTop: SP.lg }]}>
-        <SkelBox width={90} height={30} radius={15} style={{ marginRight: SP.sm }} />
-        <SkelBox width={84} height={30} radius={15} style={{ marginRight: SP.sm }} />
-        <SkelBox width={64} height={30} radius={15} />
-      </View>
-
-      <View style={[skelStyles.row, { marginTop: SP.md }]}>
-        {[0, 1, 2, 3].map((i) => (
-          <SkelBox key={i} width={30} height={30} radius={15} style={{ marginRight: SP.sm }} />
-        ))}
-      </View>
-
-      <SkelBox width="100%" height={44} radius={R.md} style={{ marginTop: SP.md }} />
-
-      {/* Shimmer sweep */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          skelStyles.sweep,
-          { width: bandWidth, transform: [{ translateX }, { skewX: '-18deg' }] },
-        ]}
-      >
-        <LinearGradient
-          colors={[C.transparent, C.primaryLight, C.transparent]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
-    </View>
+      <SkelBox width="60%" height={34} color={C.subtleSurface} style={styles.skeletonGap} />
+      <SkelBox width="52%" height={32} color={C.subtleSurface} style={styles.skeletonGap} />
+      <SkelBox width="100%" height={42} color={C.subtleSurface} style={styles.skeletonGap} />
+      <SkelBox width="100%" height={48} color={C.warningSurface} style={styles.skeletonGap} />
+    </ShimmerCard>
   );
 }
 
 function ResultsLoading() {
   return (
-    <View style={{ width: '100%', paddingTop: SP.sm }}>
-      <View style={skelStyles.banner}>
-        <ActivityIndicator size="small" color={C.primaryStrong} />
-        <Text style={skelStyles.bannerText} accessibilityLiveRegion="polite">Finding rides...</Text>
-      </View>
+    <View>
+      <Text style={[styles.sectionTitle, styles.loadingTitle]} accessibilityLiveRegion="polite">Finding rides…</Text>
       <RideCardSkeleton />
       <RideCardSkeleton />
       <RideCardSkeleton />
@@ -684,9 +423,24 @@ function ResultsLoading() {
   );
 }
 
-/* =======================================================
-   FILTER CONFIG & PANEL
-======================================================= */
+function SearchNotice({ icon, title, message, action, onAction, error = false }) {
+  return (
+    <View style={styles.notice}>
+      <View style={[styles.noticeIcon, error && styles.errorIcon]}>
+        <Icon name={icon} size={29} color={error ? C.danger : C.primary} />
+      </View>
+      <Text style={styles.sectionTitle} accessibilityRole="header">{title}</Text>
+      <Text style={styles.noticeMessage}>{message}</Text>
+      {action && (
+        <PressScale label={action} onPress={onAction} style={[styles.action, styles.noticeAction]}>
+          <Text style={styles.actionText}>{action}</Text>
+          <Icon name={error ? 'refresh' : 'arrow-right'} size={18} color={C.textPrimary} />
+        </PressScale>
+      )}
+    </View>
+  );
+}
+
 const VEHICLE_TYPES = ['Car', 'Van', 'SUV', 'Other'];
 
 const AC_OPTIONS = [
@@ -700,141 +454,89 @@ const INITIAL_FILTERS = {
   types: [],
 };
 
+function FilterChoice({ label, icon, selected, disabled, onPress, radio }) {
+  return (
+    <Pressable
+      accessibilityRole={radio ? 'radio' : 'button'}
+      accessibilityLabel={label}
+      accessibilityState={radio ? { checked: selected, disabled } : { selected, disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.filterChoice, selected && styles.filterSelected, disabled && styles.filterDisabled]}
+    >
+      <Icon name={icon} size={16} color={C.primary} />
+      <Text style={styles.filterText}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function FilterPanel({ open, filters, onChange, onClear, acFilterAvailable, vehicleFiltersAvailable }) {
-  const anim = useRef(new Animated.Value(0)).current;
-  const [mounted, setMounted] = useState(open);
-
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      Animated.timing(anim, {
-        toValue: 1,
-        duration: 240,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }).start();
-    } else if (mounted) {
-      Animated.timing(anim, {
-        toValue: 0,
-        duration: 180,
-        useNativeDriver: true,
-      }).start(() => setMounted(false));
-    }
-  }, [open, mounted, anim]);
-
-  if (!mounted) return null;
+  if (!open) return null;
 
   function toggleType(type) {
-    const has = filters.types.includes(type);
     onChange({
       ...filters,
-      types: has
+      types: filters.types.includes(type)
         ? filters.types.filter((item) => item !== type)
         : [...filters.types, type],
     });
   }
 
-  const hasActive = filters.ac !== 'any' || filters.types.length > 0;
-
   return (
-    <Animated.View
-      style={[
-        styles.filterCard,
-        {
-          opacity: anim,
-          transform: [
-            {
-              translateY: anim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [-10, 0],
-              }),
-            },
-          ],
-        },
-      ]}
-    >
-      <Text style={styles.filterLabel}>Air conditioning</Text>
-
-      <View style={styles.segWrap} accessibilityRole="radiogroup">
-        {AC_OPTIONS.map((option) => {
-          const selected = filters.ac === option.value;
-          return (
-            <Pressable
-              key={option.value}
-              onPress={() => onChange({ ...filters, ac: option.value })}
-              disabled={option.value !== 'any' && !acFilterAvailable}
-              style={[styles.seg, selected && styles.segOn, option.value !== 'any' && !acFilterAvailable && styles.filterDisabled]}
-              accessibilityRole="radio"
-              accessibilityLabel={option.label}
-              accessibilityState={{ selected, disabled: option.value !== 'any' && !acFilterAvailable }}
-            >
-              <Icon
-                name={option.icon}
-                size={16}
-                color={selected ? C.onPrimary : C.primaryStrong}
-              />
-              <Text style={[styles.segText, selected && styles.segTextOn]}>
-                {option.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <View style={styles.filterPanel}>
+      <Text style={styles.fieldTitle}>Air conditioning</Text>
+      <View style={styles.wrapRow} accessibilityRole="radiogroup">
+        {AC_OPTIONS.map(({ value, label, icon }) => (
+          <FilterChoice key={value} label={label} icon={icon} radio selected={filters.ac === value}
+            disabled={value !== 'any' && !acFilterAvailable}
+            onPress={() => onChange({ ...filters, ac: value })}
+          />
+        ))}
       </View>
-
-      <Text style={[styles.filterLabel, styles.filterLabelSpaced]}>
-        Vehicle type
-      </Text>
-
-      <View style={styles.chipRow}>
-        {VEHICLE_TYPES.map((type) => {
-          const selected = filters.types.includes(type);
-          return (
-            <Pressable
-              key={type}
-              onPress={() => toggleType(type)}
-              disabled={!vehicleFiltersAvailable}
-              style={[styles.chip, selected && styles.chipOn, !vehicleFiltersAvailable && styles.filterDisabled]}
-              accessibilityRole="button"
-              accessibilityLabel={`${type} vehicles`}
-              accessibilityState={{ selected, disabled: !vehicleFiltersAvailable }}
-            >
-              <Icon
-                name={VEHICLE_ICONS[type]}
-                size={18}
-                color={selected ? C.primaryStrong : C.textMuted}
-              />
-              <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                {type}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <Text style={styles.fieldTitle}>Vehicle type</Text>
+      <View style={styles.wrapRow}>
+        {VEHICLE_TYPES.map(type => (
+          <FilterChoice key={type} label={type} icon={VEHICLE_ICONS[type]} selected={filters.types.includes(type)}
+            disabled={!vehicleFiltersAvailable} onPress={() => toggleType(type)}
+          />
+        ))}
       </View>
-
-      {(!acFilterAvailable || !vehicleFiltersAvailable) ? (
-        <Text style={styles.filterUnavailable}>
-          Vehicle type and air-conditioning filters are available only when the search response includes those details.
-        </Text>
-      ) : null}
-
-      {hasActive ? (
-        <Pressable
-          onPress={onClear}
-          style={styles.clearButton}
-          accessibilityRole="button"
-          accessibilityLabel="Clear all filters"
-        >
-          <Icon name="close-circle-outline" size={18} color={C.primaryStrong} />
-          <Text style={styles.clearText}>Clear all filters</Text>
+      {(!acFilterAvailable || !vehicleFiltersAvailable) && (
+        <Text style={styles.caption}>Vehicle and air-conditioning filters depend on the details available for these rides.</Text>
+      )}
+      {(filters.ac !== 'any' || filters.types.length > 0) && (
+        <Pressable accessibilityRole="button" onPress={onClear} style={styles.clearFilters}>
+          <Text style={styles.fieldTitle}>Clear all filters</Text>
         </Pressable>
-      ) : null}
-    </Animated.View>
+      )}
+    </View>
   );
 }
 
-/* =======================================================
-   RESULTS SCREEN MAIN COMPONENT
-======================================================= */
+function JourneySummary({ journey, onEdit }) {
+  return (
+    <PressScale label={journey
+      ? `Edit search, ${journey.from} to ${journey.to}, ${journey.date}, ${journey.passengers} ${journey.passengers === 1 ? 'passenger' : 'passengers'}`
+      : 'Search for rides'} onPress={onEdit} style={styles.summary}>
+      <View style={styles.iconTile}>
+        <Icon name={journey ? 'map-marker-path' : 'magnify'} size={21} color={C.primary} />
+      </View>
+      <View style={styles.summaryCopy}>
+        <Text style={styles.onTealStrong}>{journey ? `${journey.from} → ${journey.to}` : 'Find your ride'}</Text>
+        {journey && (
+          <Text style={styles.onTealCaption}>
+            {journey.date} · {journey.passengers} {journey.passengers === 1 ? 'passenger' : 'passengers'}
+          </Text>
+        )}
+      </View>
+      <View style={styles.summaryEdit}>
+        <Icon name={journey ? 'pencil-outline' : 'chevron-down'} size={19} color={C.primary} />
+        <Text style={styles.fieldTitle}>{journey ? 'Edit search' : 'Open search'}</Text>
+      </View>
+    </PressScale>
+  );
+}
+
 export default function ResultsScreen({ route }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -872,6 +574,7 @@ export default function ResultsScreen({ route }) {
   // Filters
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [submittedJourney, setSubmittedJourney] = useState(null);
 
   const minimumDate = useMemo(() => getTodayLocalDate(), []);
 
@@ -966,6 +669,7 @@ export default function ResultsScreen({ route }) {
 
     setSearchError('');
     setApiError('');
+    setSubmittedJourney({ from, to, date: cleanDate, passengers });
     setHasSearched(true);
     setSearchOpen(false);
     setLoading(true);
@@ -993,7 +697,7 @@ export default function ResultsScreen({ route }) {
     } finally {
       setLoading(false);
     }
-  }, [fromCoords, toCoords, date, passengers, showToast]);
+  }, [from, to, fromCoords, toCoords, date, passengers, showToast]);
 
   /* -------------------------------------------------------
      FILTER CALCULATION
@@ -1139,1179 +843,318 @@ export default function ResultsScreen({ route }) {
     [router, passengers, fromCoords, toCoords, navigatingRideId, showToast]
   );
 
-  /* -------------------------------------------------------
-     HEADER WITH CONTROLS & INPUTS
-  ------------------------------------------------------- */
+  function locationProps(type, value, coords, setValue, setCoords) {
+    return {
+      appearance: 'freshMobility',
+      label: type === 'origin' ? 'Origin' : 'Destination',
+      color: type === 'origin' ? C.primary : C.warningForeground,
+      value,
+      hasCoords: Boolean(coords),
+      onChangeText: (text) => {
+        setValue(text);
+        setCoords(null);
+      },
+      onSelect: ({ name, latitude, longitude }) => {
+        setValue(name);
+        setCoords({ latitude, longitude });
+      },
+      onPickMap: () => openMapPicker(type),
+    };
+  }
+
   const header = (
     <SafeAreaView edges={['top']}>
-      <View style={styles.headerWrap}>
-        <PressScale
-          onPress={() => setSearchOpen((open) => !open)}
-          label={searchOpen ? 'Hide ride search' : 'Search for rides'}
-          state={{ expanded: searchOpen }}
-          style={styles.searchToggleButton}
-          pressedStyle={styles.secondaryPressed}
-        >
-          <Icon
-            name={searchOpen ? 'close' : 'magnify'}
-            size={20}
-            color={C.primaryStrong}
-          />
-          <Text style={styles.searchToggleText}>
-            {searchOpen ? 'Close search' : 'Search rides'}
-          </Text>
-          <Icon
-            name={searchOpen ? 'chevron-up' : 'chevron-down'}
-            size={18}
-            color={C.primaryStrong}
-          />
-        </PressScale>
-
-        {searchOpen && (
-          <View style={styles.searchCard}>
-            <View style={styles.searchHeadingRow}>
-              <View style={styles.searchHeadingIcon}>
-                <Icon
-                  name="map-search-outline"
-                  size={21}
-                  color={C.primaryStrong}
-                />
-              </View>
-              <View style={styles.searchHeadingText}>
-                <Text style={styles.searchHeading} accessibilityRole="header">Find your ride</Text>
-                <Text style={styles.searchSubheading}>
-                  Search places or pick them on the map
-                </Text>
-              </View>
-            </View>
-
-            {/* ORIGIN & DESTINATION INPUTS */}
-            <View style={styles.inputsWrap}>
-              <PlaceInput
-                appearance="skyMobility"
-                label="Origin"
-                color={C.success}
-                value={from}
-                hasCoords={!!fromCoords}
-                onChangeText={(t) => {
-                  setFrom(t);
-                  setFromCoords(null);
-                }}
-                onSelect={(p) => {
-                  setFrom(p.name);
-                  setFromCoords({
-                    latitude: p.latitude,
-                    longitude: p.longitude,
-                  });
-                }}
-                onPickMap={() => openMapPicker('origin')}
-              />
-
-              <Pressable
-                style={styles.swapBtn}
-                onPress={swapLocations}
-                accessibilityRole="button"
-                accessibilityLabel="Swap origin and destination"
-              >
-                <Icon name="swap-vertical" size={20} color={C.primaryStrong} />
-              </Pressable>
-
-              <PlaceInput
-                appearance="skyMobility"
-                label="Destination"
-                color={C.error}
-                value={to}
-                hasCoords={!!toCoords}
-                onChangeText={(t) => {
-                  setTo(t);
-                  setToCoords(null);
-                }}
-                onSelect={(p) => {
-                  setTo(p.name);
-                  setToCoords({
-                    latitude: p.latitude,
-                    longitude: p.longitude,
-                  });
-                }}
-                onPickMap={() => openMapPicker('destination')}
-              />
-            </View>
-
-            {/* TRAVEL DATE CALENDAR */}
-            <View style={[styles.inputGroup, styles.dateGroup]}>
-              <Text style={styles.inputLabel}>TRAVEL DATE</Text>
-              <Pressable
-                style={styles.inputShell}
-                onPress={() => setShowDatePicker(true)}
-                accessibilityRole="button"
-                accessibilityLabel={`Select travel date, ${date}`}
-              >
-                <Icon
-                  name="calendar-month-outline"
-                  size={20}
-                  color={C.primaryStrong}
-                />
-                <View style={styles.dateTextContainer}>
-                  <Text style={styles.dateValue}>{date}</Text>
-                  <Text style={styles.dateHint}>
-                    Tap to choose your travel date
-                  </Text>
-                </View>
-                <Icon name="chevron-down" size={20} color={C.textMuted} />
-              </Pressable>
-
-              {showDatePicker && (
-                <DateTimePicker
-                  value={selectedCalendarDate}
-                  mode="date"
-                  display="default"
-                  minimumDate={minimumDate}
-                  onChange={handleDateChange}
-                />
-              )}
-            </View>
-
-            {/* PASSENGERS STEPPER */}
-            <View style={styles.passengerRow}>
-              <View style={styles.passengerInfo}>
-                <View style={styles.passengerIcon}>
-                  <Icon
-                    name="account-multiple-outline"
-                    size={20}
-                    color={C.primaryStrong}
-                  />
-                </View>
-                <View style={styles.passengerCopy}>
-                  <Text style={styles.passengerTitle}>Passengers</Text>
-                  <Text style={styles.passengerHint}>
-                    How many seats do you need?
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.stepper}>
-                <Pressable
-                  onPress={() =>
-                    setPassengers((count) => Math.max(1, count - 1))
-                  }
-                  style={[styles.stepperButton, passengers <= 1 && styles.stepperButtonDisabled]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove one passenger"
-                  accessibilityState={{ disabled: passengers <= 1 }}
-                  disabled={passengers <= 1}
-                >
-                  <Icon
-                    name="minus"
-                    size={18}
-                    color={passengers <= 1 ? C.disabledText : C.primaryStrong}
-                  />
-                </Pressable>
-
-                <Text style={styles.passengerCount}>{passengers}</Text>
-
-                <Pressable
-                  onPress={() =>
-                    setPassengers((count) => Math.min(12, count + 1))
-                  }
-                  style={[styles.stepperButton, passengers >= 12 && styles.stepperButtonDisabled]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Add one passenger"
-                  accessibilityState={{ disabled: passengers >= 12 }}
-                  disabled={passengers >= 12}
-                >
-                  <Icon
-                    name="plus"
-                    size={18}
-                    color={passengers >= 12 ? C.disabledText : C.primaryStrong}
-                  />
-                </Pressable>
-              </View>
-            </View>
-
-            {/* VALIDATION ERROR */}
-            {searchError ? (
-              <View style={styles.searchError} accessibilityLiveRegion="polite">
-                <Icon
-                  name="alert-circle-outline"
-                  size={18}
-                  color={C.error}
-                />
-                <Text style={styles.searchErrorText}>{searchError}</Text>
-              </View>
-            ) : null}
-
-            {/* SEARCH BUTTON */}
-            <PressScale
-              onPress={handleSearch}
-              disabled={loading}
-              label="Search available rides"
-              state={{ busy: loading }}
-              pressedStyle={styles.primaryPressed}
-              style={[
-                styles.searchButton,
-                loading && styles.searchButtonDisabled,
-              ]}
-            >
-              {loading ? (
-                <ActivityIndicator color={C.textSecondary} />
-              ) : (
-                <>
-                  <Icon name="magnify" size={20} color={C.onPrimary} />
-                  <Text style={styles.searchButtonText}>Search rides</Text>
-                </>
-              )}
-            </PressScale>
-          </View>
-        )}
-
-        {/* RESULTS HEADER & FILTER BUTTON */}
-        {hasSearched && !loading && !apiError ? (
-          <>
-            <View style={styles.titleRow}>
-              <View style={styles.titleText}>
-                <Text style={styles.resultsTitle} accessibilityRole="header">
-                  Available rides
-                </Text>
-                <Text style={styles.resultsCount} accessibilityLiveRegion="polite">
-                  {activeFilterCount > 0
-                    ? `${visibleRides.length} of ${rides.length} rides`
-                    : `${rides.length} ${
-                        rides.length === 1 ? 'ride' : 'rides'
-                      } found`}
-                </Text>
-              </View>
-
-              <PressScale
-                onPress={() => setFiltersOpen((prev) => !prev)}
-                label={
-                  activeFilterCount > 0
-                    ? `Filters, ${activeFilterCount} active`
-                    : 'Filters'
-                }
-                state={{ expanded: filtersOpen }}
-                pressedStyle={styles.secondaryPressed}
-                style={[
-                  styles.filterButton,
-                  (filtersOpen || activeFilterCount > 0) &&
-                    styles.filterButtonOn,
-                ]}
-              >
-                <Icon name="tune-variant" size={18} color={C.primaryStrong} />
-                <Text style={styles.filterButtonText}>Filters</Text>
-                {activeFilterCount > 0 && (
-                  <View style={styles.badge}>
-                    <Text style={styles.badgeText}>{activeFilterCount}</Text>
-                  </View>
-                )}
-              </PressScale>
-            </View>
-
-            <FilterPanel
-              open={filtersOpen}
-              filters={filters}
-              onChange={setFilters}
-              onClear={clearFilters}
-              acFilterAvailable={acFilterAvailable}
-              vehicleFiltersAvailable={vehicleFiltersAvailable}
-            />
-          </>
-        ) : null}
+      <View style={styles.pageHeading}>
+        <Text style={styles.pageTitle} accessibilityRole="header">Explore</Text>
+        <Text style={styles.body}>Search for a ride</Text>
       </View>
+
+      {searchOpen ? (
+        <View style={styles.searchPanel}>
+          <View style={styles.panelHeading}>
+            <View style={styles.iconTile}>
+              <Icon name="map-search-outline" size={21} color={C.primary} />
+            </View>
+            <View style={styles.grow}>
+              <Text style={styles.onTealStrong} accessibilityRole="header">Find your ride</Text>
+              <Text style={styles.onTealCaption}>Search for places or pick them on the map</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close search"
+              onPress={() => setSearchOpen(false)} style={styles.tealControl}
+            >
+              <Icon name="chevron-up" size={23} color={C.surface} />
+            </Pressable>
+          </View>
+
+          <View style={styles.locationStack}>
+            <PlaceInput {...locationProps('origin', from, fromCoords, setFrom, setFromCoords)} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Swap origin and destination"
+              onPress={swapLocations} style={styles.swap}
+            >
+              <Icon name="swap-vertical" size={21} color={C.primary} />
+            </Pressable>
+            <PlaceInput {...locationProps('destination', to, toCoords, setTo, setToCoords)} />
+          </View>
+
+          <View style={styles.tripControls}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Select travel date, ${date}`}
+              onPress={() => setShowDatePicker(true)} style={styles.dateControl}
+            >
+              <Icon name="calendar-month-outline" size={21} color={C.primary} />
+              <View style={styles.grow}>
+                <Text style={styles.caption}>Travel date</Text>
+                <Text style={styles.fieldTitle}>{date}</Text>
+              </View>
+              <Icon name="chevron-down" size={18} color={C.primary} />
+            </Pressable>
+            <View style={styles.passengerControl}>
+              <View style={styles.grow}>
+                <Text style={styles.fieldTitle}>Passengers</Text>
+                <Text style={styles.caption}>Seats needed</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Remove one passenger"
+                accessibilityState={{ disabled: passengers <= 1 }} disabled={passengers <= 1}
+                onPress={() => setPassengers((count) => Math.max(1, count - 1))}
+                style={[styles.step, passengers <= 1 && styles.stepDisabled]}
+              >
+                <Icon name="minus" size={20} color={C.primary} />
+              </Pressable>
+              <Text style={styles.passengerCount} accessibilityLiveRegion="polite">{passengers}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Add one passenger"
+                accessibilityState={{ disabled: passengers >= 12 }} disabled={passengers >= 12}
+                onPress={() => setPassengers((count) => Math.min(12, count + 1))}
+                style={[styles.step, passengers >= 12 && styles.stepDisabled]}
+              >
+                <Icon name="plus" size={20} color={C.primary} />
+              </Pressable>
+            </View>
+          </View>
+
+          {showDatePicker && (
+            <DateTimePicker value={selectedCalendarDate} mode="date" display="default"
+              minimumDate={minimumDate} onChange={handleDateChange}
+            />
+          )}
+          {searchError ? (
+            <View style={styles.validation} accessibilityLiveRegion="polite">
+              <Icon name="alert-circle-outline" size={20} color={C.danger} />
+              <Text style={[styles.body, styles.grow]}>{searchError}</Text>
+            </View>
+          ) : null}
+          <PressScale label="Search available rides" onPress={handleSearch} disabled={loading}
+            state={{ busy: loading }} style={[styles.action, loading && styles.actionDisabled]}
+          >
+            {loading ? (
+              <ActivityIndicator color={C.textPrimary} />
+            ) : (
+              <Icon name="magnify" size={21} color={C.textPrimary} />
+            )}
+            <Text style={styles.actionText}>Search rides</Text>
+          </PressScale>
+        </View>
+      ) : (
+        <JourneySummary journey={submittedJourney} onEdit={() => setSearchOpen(true)} />
+      )}
+
+      {hasSearched && !loading && !apiError && (
+        <>
+          <View style={styles.resultsHeader}>
+            <View style={styles.grow}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">Available rides</Text>
+              <Text style={styles.body} accessibilityLiveRegion="polite">
+                {activeFilterCount > 0
+                  ? `${visibleRides.length} of ${rides.length} rides`
+                  : `${rides.length} ride${rides.length === 1 ? '' : 's'} found`}
+              </Text>
+            </View>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={activeFilterCount ? `Filters, ${activeFilterCount} active` : 'Filters'}
+              accessibilityState={{ expanded: filtersOpen }} onPress={() => setFiltersOpen((open) => !open)}
+              style={[styles.filtersButton, (filtersOpen || activeFilterCount > 0) && styles.filterSelected]}
+            >
+              <Icon name="tune-variant" size={19} color={C.primary} />
+              <Text style={styles.fieldTitle}>Filters</Text>
+              {activeFilterCount > 0 && <Text style={styles.filterCount}>{activeFilterCount}</Text>}
+            </Pressable>
+          </View>
+          <FilterPanel open={filtersOpen} filters={filters} onChange={setFilters} onClear={clearFilters}
+            acFilterAvailable={acFilterAvailable} vehicleFiltersAvailable={vehicleFiltersAvailable}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 
-  /* -------------------------------------------------------
-     EMPTY & ERROR STATES
-  ------------------------------------------------------- */
   const filteredOut = rides.length > 0 && visibleRides.length === 0;
-
   const emptyComponent = loading ? (
     <ResultsLoading />
   ) : apiError ? (
-    <View style={styles.empty}>
-      <View
-        style={[
-          styles.emptyIcon,
-          { backgroundColor: C.errorLight },
-        ]}
-      >
-        <Icon name="wifi-off" size={44} color={C.error} />
-      </View>
-      <Text style={styles.emptyTitle}>Couldn't search rides</Text>
-      <Text style={styles.emptyText}>{apiError}</Text>
-      <PressScale
-        onPress={handleSearch}
-        label="Try again"
-        style={styles.button}
-        pressedStyle={styles.primaryPressed}
-      >
-        <Text style={styles.buttonText}>Try again</Text>
-      </PressScale>
-    </View>
+    <SearchNotice icon="wifi-off" title="Couldn't search rides" message={apiError}
+      action="Try again" onAction={handleSearch} error
+    />
   ) : !hasSearched ? (
-    <PreSearchWelcome />
+    <SearchNotice icon="map-marker-path" title="Plan your next ride"
+      message="Choose an origin, destination, and date to find a ride."
+    />
   ) : (
-    <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        <Icon
-          name={filteredOut ? 'filter-off-outline' : 'car-off'}
-          size={44}
-          color={C.primaryStrong}
-        />
-      </View>
-      <Text style={styles.emptyTitle}>
-        {filteredOut ? 'No rides match your filters' : 'No rides found'}
-      </Text>
-      <Text style={styles.emptyText}>
-        {filteredOut
-          ? 'Try turning off a filter to see more rides.'
-          : 'There are no rides for these places on this date. Try another date or location.'}
-      </Text>
-      <PressScale
-        onPress={filteredOut ? clearFilters : () => setSearchOpen(true)}
-        label={filteredOut ? 'Clear filters' : 'Change search'}
-        style={styles.button}
-        pressedStyle={styles.primaryPressed}
-      >
-        <Text style={styles.buttonText}>
-          {filteredOut ? 'Clear filters' : 'Change search'}
-        </Text>
-      </PressScale>
-    </View>
+    <SearchNotice
+      icon={filteredOut ? 'filter-off-outline' : 'car-off'}
+      title={filteredOut ? 'No rides match your filters' : 'No rides found'}
+      message={filteredOut ? 'Clear your filters to see more rides.' : 'Try a different travel date or change your pickup or destination.'}
+      action={filteredOut ? 'Clear filters' : 'Change search'}
+      onAction={filteredOut ? clearFilters : () => setSearchOpen(true)}
+    />
   );
 
   return (
-    <View style={styles.screen}>
-      <FlatList
-        style={styles.flex}
-        contentContainerStyle={[
-          styles.content,
-          { paddingBottom: insets.bottom + 120 },
-        ]}
-        data={hasSearched && !apiError ? visibleRides : []}
-        keyExtractor={(item, index) =>
-          String(item.id ?? item._id ?? `ride-${index}`)
-        }
-        ListHeaderComponent={header}
-        ListEmptyComponent={emptyComponent}
-        accessibilityState={{ busy: loading }}
-        renderItem={renderItem}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      />
-    </View>
+    <FlatList
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 120 }]}
+      data={hasSearched && !apiError ? visibleRides : []}
+      keyExtractor={(item, index) => String(item.id ?? item._id ?? `ride-${index}`)}
+      ListHeaderComponent={header}
+      ListEmptyComponent={emptyComponent}
+      accessibilityState={{ busy: loading }}
+      renderItem={renderItem}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    />
   );
 }
 
-/* =======================================================
-   STYLES
-======================================================= */
-const welcomeStyles = StyleSheet.create({
-  container: {
-    paddingBottom: SP.xl,
-  },
-  heroCard: {
-    borderRadius: R.md,
-    overflow: 'hidden',
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  heroImage: {
-    width: '100%',
-    height: 156,
-  },
-  heroBody: {
-    padding: SP.lg,
-  },
-  heroBadge: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    maxWidth: '100%',
-    paddingHorizontal: SP.md,
-    paddingVertical: SP.xs,
-    borderRadius: R.pill,
-    backgroundColor: C.primaryLight,
-  },
-  heroBadgeText: {
-    color: C.primaryStrong,
-    fontSize: 12,
-    fontWeight: '700',
-    marginLeft: SP.xs,
-    flexShrink: 1,
-  },
-  heroCopy: {
-    marginTop: SP.md,
-  },
-  heroTitle: {
-    color: C.text,
-    fontSize: 28,
-    fontWeight: '700',
-  },
-  heroSubtitle: {
-    color: C.textSecondary,
-    fontSize: 14,
-    marginTop: SP.sm,
-  },
-  routeDecoration: {
-    height: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: SP.md,
-    width: 170,
-  },
-  routePoint: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: C.success,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  routeLine: {
-    flex: 1,
-    height: 2,
-    backgroundColor: C.border,
-  },
-  routePointEnd: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  routeCar: {
-    position: 'absolute',
-    left: 69,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: C.primary,
-    borderWidth: 2,
-    borderColor: C.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  introRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.surface,
-    borderRadius: R.md,
-    padding: SP.lg,
-    marginTop: SP.lg,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  introIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: R.md,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-  },
-  introCopy: {
-    flex: 1,
-  },
-  introTitle: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  introText: {
-    color: C.textMuted,
-    fontSize: 12,
-    lineHeight: 18,
-    marginTop: 3,
-  },
-  featureGrid: {
-    flexDirection: 'row',
-    marginTop: SP.md,
-    flexWrap: 'wrap',
-    gap: SP.sm,
-  },
-  featureCard: {
-    flexGrow: 1,
-    flexBasis: 136,
-    backgroundColor: C.surface,
-    borderRadius: R.md,
-    padding: SP.md,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  featureIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SP.sm,
-  },
-  featureTitle: {
-    color: C.text,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  featureText: {
-    color: C.textMuted,
-    fontSize: 13,
-    marginTop: SP.xs,
-  },
-  searchHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: SP.lg,
-    paddingHorizontal: SP.sm,
-  },
-  searchHintText: {
-    color: C.primaryStrong,
-    fontSize: 12,
-    fontWeight: '700',
-    marginLeft: SP.sm,
-    flexShrink: 1,
-    textAlign: 'center',
-  },
-});
-
-const cardStyles = StyleSheet.create({
-  card: {
-    backgroundColor: C.surface,
-    borderRadius: R.md,
-    marginBottom: SP.lg,
-    borderWidth: 1,
-    borderColor: C.border,
-    ...SHADOW,
-  },
-  cardPressArea: { padding: SP.lg, borderRadius: R.md },
-  cardPressed: { backgroundColor: C.primaryLight },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: SP.md,
-  },
-  timeWrap: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center' },
-  timeCopy: { flexShrink: 1 },
-  timeIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: R.sm,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-  },
-  routeEyebrow: {
-    color: C.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  departureTime: {
-    color: C.text,
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 1,
-  },
-  priceBox: {
-    flexShrink: 1,
-    backgroundColor: C.primaryLight,
-    paddingVertical: SP.xs,
-    paddingHorizontal: SP.md,
-    borderRadius: R.sm,
-  },
-  price: { fontSize: 20, fontWeight: '700', color: C.text },
-  perSeat: { fontSize: 12, color: C.textMuted, marginTop: 1 },
-  timeline: { marginTop: SP.lg },
-  stop: { flexDirection: 'row', alignItems: 'center', minHeight: 26 },
-  dotCol: { width: 24, alignItems: 'center', justifyContent: 'center' },
-  dotFrom: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 3,
-    borderColor: C.primaryStrong,
-    backgroundColor: C.surface,
-  },
-  line: { width: 2, height: 22, backgroundColor: C.divider },
-  place: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: C.text,
-    marginLeft: SP.sm,
-  },
-  distanceTextWrap: { marginLeft: SP.sm, minHeight: 22, justifyContent: 'center' },
-  distanceText: { color: C.textMuted, fontSize: 12, fontWeight: '600' },
-  driverRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    marginTop: SP.md,
-    paddingTop: SP.md,
-  },
-  driverAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-  },
-  driverInitial: { color: C.primaryStrong, fontSize: 15, fontWeight: '800' },
-  driverInfo: { flex: 1, paddingRight: SP.sm },
-  driverName: { color: C.text, fontSize: 14, fontWeight: '800' },
-  driverRole: { color: C.textMuted, fontSize: 11, fontWeight: '600', marginTop: 1 },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', marginTop: SP.md },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: SP.md,
-    minHeight: 32,
-    paddingVertical: SP.xs,
-    borderRadius: R.pill,
-    marginRight: SP.sm,
-    marginBottom: SP.sm,
-    maxWidth: '100%',
-  },
-  pillText: { fontSize: 13, fontWeight: '700', marginLeft: 5, flexShrink: 1 },
-  prefRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.sm, marginBottom: SP.md },
-  prefLabel: {
-    color: C.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginRight: SP.sm,
-  },
-  prefIcon: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    maxWidth: '100%',
-    minHeight: 30,
-    paddingHorizontal: SP.sm,
-    paddingVertical: SP.xs,
-    borderRadius: R.sm,
-  },
-  activityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.background,
-    borderRadius: R.md,
-    paddingVertical: SP.md,
-    paddingLeft: SP.md,
-    paddingRight: SP.sm,
-  },
-  activityItem: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  activityText: { color: C.textSecondary, fontSize: 13, fontWeight: '600', marginLeft: SP.xs, flexShrink: 1 },
-  activityDivider: { width: 1, height: 22, backgroundColor: C.border, marginHorizontal: SP.sm },
-  openingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: SP.md,
-    marginTop: SP.md,
-    borderTopWidth: 1,
-    borderTopColor: C.divider,
-  },
-  openingText: {
-    color: C.primaryStrong,
-    fontSize: 13,
-    fontWeight: '700',
-    marginLeft: SP.sm,
-  },
-});
-
-const skelStyles = StyleSheet.create({
-  card: {
-    backgroundColor: C.surface,
-    borderRadius: R.lg,
-    padding: SP.lg,
-    marginBottom: SP.lg,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: C.border,
-    ...SHADOW,
-  },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  skelLine: {
-    width: 2,
-    height: 18,
-    backgroundColor: SKEL_BASE,
-    marginLeft: 6,
-    marginVertical: 4,
-  },
-  sweep: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-  },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.primaryLight,
-    borderRadius: R.pill,
-    paddingVertical: SP.sm,
-    paddingHorizontal: SP.lg,
-    alignSelf: 'center',
-    marginBottom: SP.lg,
-  },
-  bannerText: {
-    color: C.primaryStrong,
-    fontSize: 13,
-    fontWeight: '800',
-    marginLeft: SP.sm,
-  },
-});
-
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  screen: {
-    flex: 1,
-    backgroundColor: C.background,
-  },
-  content: {
-    width: '100%',
-    maxWidth: MAX_W,
-    alignSelf: 'center',
-    paddingHorizontal: SP.xl,
-    paddingTop: SP.lg,
-    flexGrow: 1,
-  },
-  headerWrap: {
-    zIndex: 10,
-  },
-  loadingText: {
-    fontSize: 15,
-    color: C.textMuted,
-    marginTop: SP.md,
-  },
-  searchToggleButton: {
-    minHeight: 50,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.primaryLight,
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: R.md,
-    paddingHorizontal: SP.lg,
-    marginBottom: SP.md,
-  },
-  secondaryPressed: {
-    backgroundColor: C.primaryLight,
-    borderColor: C.primaryStrong,
-  },
-  searchToggleText: {
-    color: C.primaryStrong,
-    fontSize: 15,
-    fontWeight: '800',
-    marginHorizontal: SP.sm,
-    flex: 1,
-    textAlign: 'center',
-  },
-  searchCard: {
-    backgroundColor: C.surface,
-    borderRadius: R.md,
-    padding: SP.lg,
-    marginBottom: SP.xl,
-    zIndex: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  searchHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SP.xl,
-  },
-  searchHeadingIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: R.md,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-  },
-  searchHeadingText: {
-    flex: 1,
-  },
-  searchHeading: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: C.text,
-  },
-  searchSubheading: {
-    fontSize: 13,
-    color: C.textMuted,
-    marginTop: 2,
-  },
-  inputsWrap: {
-    zIndex: 20,
-  },
-  swapBtn: {
-    alignSelf: 'flex-end',
-    width: 48,
-    height: 48,
-    borderRadius: R.md,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-    marginVertical: SP.xs,
-    zIndex: 2,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  inputGroup: {
-    marginBottom: SP.md,
-  },
-  dateGroup: {
-    marginTop: SP.lg,
-    zIndex: 1,
-  },
-  inputLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: C.textMuted,
-    marginBottom: SP.xs,
-  },
-  inputShell: {
-    minHeight: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: C.borderStrong,
-    borderRadius: R.sm,
-    backgroundColor: C.surface,
-    paddingHorizontal: SP.md,
-  },
-  dateTextContainer: {
-    flex: 1,
-    marginLeft: SP.sm,
-  },
-  dateValue: {
-    color: C.text,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  dateHint: {
-    color: C.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  passengerRow: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: C.divider,
-    marginTop: SP.xs,
-    paddingTop: SP.md,
-    flexWrap: 'wrap',
-    gap: SP.sm,
-    zIndex: 1,
-  },
-  passengerInfo: {
-    flexGrow: 1,
-    flexBasis: 144,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: SP.sm,
-  },
-  passengerCopy: { flexShrink: 1 },
-  passengerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: R.md,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.sm,
-  },
-  passengerTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: C.text,
-  },
-  passengerHint: {
-    fontSize: 11,
-    color: C.textMuted,
-    marginTop: 2,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: R.pill,
-    padding: 3,
-  },
-  stepperButton: {
-    width: 48,
-    height: 48,
-    borderRadius: R.pill,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepperButtonDisabled: {
-    backgroundColor: C.disabled,
-  },
-  passengerCount: {
-    minWidth: 34,
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '800',
-    color: C.text,
-  },
-  searchError: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.errorLight,
-    borderRadius: R.md,
-    padding: SP.md,
-    marginTop: SP.md,
-  },
-  searchErrorText: {
-    flex: 1,
-    color: C.text,
-    fontSize: 12,
-    fontWeight: '600',
-    marginLeft: SP.sm,
-  },
-  searchButton: {
-    minHeight: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: C.primary,
-    borderRadius: R.sm,
-    marginTop: SP.lg,
-    paddingHorizontal: SP.md,
-    paddingVertical: SP.sm,
-  },
-  primaryPressed: {
-    backgroundColor: C.primaryPressed,
-  },
-  searchButtonDisabled: {
-    backgroundColor: C.disabled,
-  },
-  searchButtonText: {
-    color: C.onPrimary,
-    flexShrink: 1,
-    fontSize: 16,
-    fontWeight: '800',
-    marginLeft: SP.sm,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SP.md,
-  },
-  titleText: {
-    flex: 1,
-    paddingRight: SP.md,
-  },
-  resultsTitle: {
-    fontSize: 22,
-    lineHeight: 28,
-    fontWeight: '800',
-    color: C.text,
-    letterSpacing: -0.3,
-  },
-  resultsCount: {
-    fontSize: 13,
-    color: C.textMuted,
-    marginTop: 2,
-  },
-  filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    paddingHorizontal: SP.lg,
-    borderRadius: R.pill,
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  filterButtonOn: {
-    backgroundColor: C.primaryLight,
-    borderColor: C.primaryStrong,
-  },
-  filterButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: C.primaryStrong,
-    marginLeft: SP.sm,
-  },
-  badge: {
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: C.primaryStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 5,
-    marginLeft: SP.sm,
-  },
-  badgeText: {
-    color: C.surface,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  filterCard: {
-    backgroundColor: C.surface,
-    borderRadius: R.md,
-    padding: SP.lg,
-    marginBottom: SP.lg,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  filterLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: C.text,
-    marginBottom: SP.sm,
-  },
-  filterLabelSpaced: {
-    marginTop: SP.xl,
-  },
-  filterUnavailable: {
-    color: C.textMuted,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: SP.sm,
-  },
-  filterDisabled: {
-    opacity: 0.45,
-  },
-  segWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: C.primaryLight,
-    borderRadius: R.md,
-    padding: SP.xs,
-    gap: SP.xs,
-  },
-  seg: {
-    flexGrow: 1,
-    flexBasis: 68,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: R.pill,
-  },
-  segOn: {
-    backgroundColor: C.primary,
-  },
-  segText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: C.primaryStrong,
-    marginLeft: 6,
-  },
-  segTextOn: {
-    color: C.onPrimary,
-  },
-  chipRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 48,
-    paddingHorizontal: SP.lg,
-    borderRadius: R.pill,
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginRight: SP.sm,
-    marginBottom: SP.sm,
-  },
-  chipOn: {
-    backgroundColor: C.primaryLight,
-    borderColor: C.primaryStrong,
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: C.text,
-    marginLeft: 6,
-  },
-  chipTextOn: {
-    color: C.primaryStrong,
-    fontWeight: '700',
-  },
-  clearButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: 48,
-    marginTop: SP.xs,
-  },
-  clearText: {
-    color: C.primaryStrong,
-    fontSize: 15,
-    fontWeight: '700',
-    marginLeft: 6,
-  },
-  empty: {
-    alignItems: 'center',
-    marginTop: SP.xxxl,
-    paddingHorizontal: SP.md,
-  },
-  emptyIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: C.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: C.text,
-    marginTop: SP.xl,
-    textAlign: 'center',
-  },
-  emptyText: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: C.textMuted,
-    marginTop: SP.sm,
-    textAlign: 'center',
-  },
-  button: {
-    minHeight: 52,
-    borderRadius: R.sm,
-    backgroundColor: C.primary,
-    paddingVertical: SP.sm,
-    paddingHorizontal: SP.xxxl,
-    marginTop: SP.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: {
-    color: C.onPrimary,
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '700',
-  },
+  screen: { flex: 1, backgroundColor: C.background },
+  content: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: SP.lg, paddingTop: SP.lg },
+  pageHeading: { marginBottom: SP.lg },
+  pageTitle: { color: C.textPrimary, fontSize: 28, fontWeight: '800', marginBottom: SP.xs },
+  sectionTitle: { color: C.textPrimary, fontSize: 21, fontWeight: '700' },
+  body: { color: C.textSecondary, fontSize: 14 },
+  caption: { color: C.textSecondary, fontSize: 12 },
+  strong: { color: C.textPrimary, fontWeight: '800' },
+  grow: { flex: 1, minWidth: 0 },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm },
+  iconTile: {
+    width: 40, height: 40, borderRadius: R.sm, backgroundColor: C.secondary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  searchPanel: { backgroundColor: C.primary, borderRadius: 20, padding: SP.lg, marginBottom: SP.lg },
+  panelHeading: { flexDirection: 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md },
+  onTealStrong: { color: C.surface, fontSize: 17, fontWeight: '700' },
+  onTealCaption: { color: C.surface, fontSize: 12, marginTop: SP.xs },
+  tealControl: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: C.border, borderRadius: R.sm,
+  },
+  locationStack: { zIndex: 2 },
+  swap: {
+    width: 44, height: 44, marginVertical: SP.xs, alignSelf: 'center',
+    alignItems: 'center', justifyContent: 'center', borderRadius: R.pill, backgroundColor: C.secondary,
+  },
+  tripControls: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, marginTop: SP.md },
+  dateControl: {
+    flexGrow: 1, flexBasis: 136, minHeight: 52, backgroundColor: C.surface,
+    flexDirection: 'row', alignItems: 'center', gap: SP.sm, padding: SP.sm, borderRadius: R.sm,
+  },
+  passengerControl: {
+    flexGrow: 1, flexBasis: 195, minHeight: 52, backgroundColor: C.surface,
+    flexDirection: 'row', alignItems: 'center', gap: SP.xs, padding: SP.xs, paddingLeft: SP.sm, borderRadius: R.sm,
+  },
+  fieldTitle: { color: C.textPrimary, fontSize: 14, fontWeight: '700' },
+  passengerCount: { color: C.textPrimary, fontSize: 15, fontWeight: '700', minWidth: 24, textAlign: 'center' },
+  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: R.sm, backgroundColor: C.secondary },
+  stepDisabled: { backgroundColor: C.disabled },
+  validation: {
+    flexDirection: 'row', alignItems: 'center', gap: SP.sm, padding: SP.md, backgroundColor: C.dangerSurface,
+    borderRadius: R.sm, marginTop: SP.md,
+  },
+  action: {
+    minHeight: 48, marginTop: SP.md, paddingVertical: SP.sm, paddingHorizontal: SP.md, backgroundColor: C.accent,
+    flexDirection: 'row', gap: SP.sm, alignItems: 'center', justifyContent: 'center', borderRadius: R.sm,
+  },
+  actionText: { color: C.textPrimary, fontSize: 15, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  actionDisabled: { backgroundColor: C.disabled },
+  summary: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.sm,
+    padding: SP.md, borderRadius: R.md, backgroundColor: C.primary, marginBottom: SP.lg,
+  },
+  summaryCopy: { flexGrow: 1, flexShrink: 1, flexBasis: 135 },
+  summaryEdit: {
+    minHeight: 44, backgroundColor: C.secondary, borderRadius: R.sm, paddingHorizontal: SP.sm,
+    flexDirection: 'row', alignItems: 'center', gap: SP.xs,
+  },
+  resultsHeader: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, marginBottom: SP.md },
+  filtersButton: {
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SP.xs,
+    paddingHorizontal: SP.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.sm,
+  },
+  filterCount: {
+    backgroundColor: C.primary, color: C.surface, fontSize: 12, fontWeight: '700',
+    textAlign: 'center', minWidth: 22, paddingHorizontal: SP.xs, paddingVertical: SP.xs, borderRadius: R.pill,
+  },
+  filterPanel: {
+    gap: SP.md, padding: SP.lg, borderWidth: 1, borderColor: C.border,
+    borderRadius: R.md, backgroundColor: C.surface, marginBottom: SP.md,
+  },
+  filterChoice: {
+    minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: SP.xs, paddingHorizontal: SP.sm,
+    borderRadius: R.sm, backgroundColor: C.background, borderWidth: 1, borderColor: C.border,
+  },
+  filterSelected: { backgroundColor: C.secondary, borderColor: C.primary },
+  filterDisabled: { opacity: 0.55 },
+  filterText: { color: C.textPrimary, fontSize: 13, fontWeight: '600' },
+  clearFilters: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  rideCard: {
+    padding: SP.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border,
+    borderRadius: 20, marginBottom: SP.lg,
+  },
+  cardTop: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SP.sm },
+  departure: { flexDirection: 'row', alignItems: 'center', flexGrow: 1, flexBasis: 126, gap: SP.sm },
+  departureValue: { color: C.textPrimary, fontSize: 18, fontWeight: '800' },
+  fare: { paddingVertical: SP.xs, paddingHorizontal: SP.md, backgroundColor: C.warningSurface, borderRadius: R.sm },
+  fareValue: { color: C.textPrimary, fontSize: 18, fontWeight: '800' },
+  routeBox: { marginTop: SP.md, padding: SP.md, backgroundColor: C.background, borderRadius: R.sm },
+  routeStop: { flexDirection: 'row', gap: SP.sm, minHeight: 48 },
+  routeRail: { width: 27, alignItems: 'center' },
+  routeLine: { position: 'absolute', width: 2, top: 14, bottom: -12, backgroundColor: C.border },
+  routeMarker: {
+    width: 26, height: 26, marginTop: 2, backgroundColor: C.secondary, borderRadius: R.pill,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  destinationMarker: { backgroundColor: C.primary },
+  routeCopy: { flex: 1, paddingBottom: SP.sm },
+  place: { color: C.textPrimary, fontSize: 15, fontWeight: '700', marginTop: 2 },
+  routeDistance: { flexDirection: 'row', alignItems: 'center', gap: SP.xs, marginLeft: 35 },
+  driverRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: SP.sm, marginVertical: SP.md },
+  driver: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, flexGrow: 1, flexBasis: 132 },
+  avatar: { width: 38, height: 38, borderRadius: R.pill, backgroundColor: C.secondary, alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { color: C.textPrimary, fontSize: 16, fontWeight: '800' },
+  driverName: { color: C.textPrimary, fontSize: 15, fontWeight: '700' },
+  pill: {
+    flexDirection: 'row', alignItems: 'center', gap: SP.xs, maxWidth: '100%',
+    paddingHorizontal: SP.sm, paddingVertical: SP.xs, minHeight: 30, borderRadius: R.pill,
+  },
+  pillText: { color: C.textPrimary, fontSize: 12, fontWeight: '600', flexShrink: 1 },
+  preferenceRow: { gap: SP.sm, marginTop: SP.md },
+  preference: { width: 34, height: 34, borderRadius: R.sm, alignItems: 'center', justifyContent: 'center' },
+  bookingStats: {
+    flexDirection: 'row', alignItems: 'center', gap: SP.sm, marginTop: SP.md,
+    padding: SP.sm, borderRadius: R.sm, backgroundColor: C.subtleSurface,
+  },
+  bookingStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: SP.xs },
+  bookingLabel: { color: C.textPrimary, flexShrink: 1, fontSize: 13 },
+  statsDivider: { width: 1, minHeight: 25, backgroundColor: C.border },
+  skeleton: { borderColor: C.border, borderRadius: 20, elevation: 0, shadowOpacity: 0 },
+  skeletonGap: { marginTop: SP.md },
+  loadingTitle: { marginBottom: SP.md },
+  notice: {
+    alignItems: 'center', gap: SP.sm, backgroundColor: C.surface, borderRadius: 20,
+    borderWidth: 1, borderColor: C.border, padding: SP.xl, marginBottom: SP.lg,
+  },
+  noticeIcon: {
+    width: 60, height: 60, borderRadius: R.pill, backgroundColor: C.secondary,
+    alignItems: 'center', justifyContent: 'center', marginBottom: SP.xs,
+  },
+  errorIcon: { backgroundColor: C.dangerSurface },
+  noticeMessage: { color: C.textSecondary, textAlign: 'center', fontSize: 14 },
+  noticeAction: { minWidth: 144 },
 });

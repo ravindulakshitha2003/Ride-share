@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 
-import { colors as sky } from "../../thema/newcolros";
+import { colors as C, freshMobility as F, legacyPlaceInputColors } from "../../theme/colors";
 
 // Photon = free OpenStreetMap search. No API key.
 const PHOTON_URL = "https://photon.komoot.io/api/";
@@ -49,11 +49,11 @@ function toPlace(feature) {
  *  onSelect     called with { name, latitude, longitude } when a suggestion is tapped
  *  onPickMap    called when the pin button is tapped
  *  hasCoords    true when the parent has coordinates for the current text
- *  appearance   "skyMobility" opts into the revised visual treatment
+ *  appearance   "freshMobility" opts into the revised visual treatment
  */
 export default function PlaceInput({
   label,
-  color = "#1F6FEB",
+  color = legacyPlaceInputColors.blue,
   value,
   onChangeText,
   onSelect,
@@ -61,7 +61,7 @@ export default function PlaceInput({
   hasCoords,
   appearance,
 }) {
-  const useSkyMobility = appearance === "skyMobility";
+  const useFreshMobility = appearance === "freshMobility";
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [noResults, setNoResults] = useState(false);
@@ -159,40 +159,40 @@ export default function PlaceInput({
     <View>
       <View style={[
         styles.box,
-        useSkyMobility && skyStyles.box,
-        focused && { borderColor: useSkyMobility ? sky.primaryStrong : color },
+        useFreshMobility && freshMobilityStyles.box,
+        focused && { borderColor: useFreshMobility ? F.primary : color },
       ]}>
         <View style={[styles.dot, { backgroundColor: color }]} />
         <View style={styles.inputWrap}>
-          <Text style={[styles.label, useSkyMobility && skyStyles.label]}>{label}</Text>
+          <Text style={[styles.label, useFreshMobility && freshMobilityStyles.label]}>{label}</Text>
           <TextInput
-            style={[styles.input, useSkyMobility && skyStyles.input]}
-            accessibilityLabel={useSkyMobility ? label : undefined}
+            style={[styles.input, useFreshMobility && freshMobilityStyles.input]}
+            accessibilityLabel={useFreshMobility ? label : undefined}
             value={value}
             onChangeText={handleChange}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 600)}
             placeholder="Search a place"
-            placeholderTextColor={useSkyMobility ? sky.textMuted : "#9AA7B4"}
+            placeholderTextColor={useFreshMobility ? F.textSecondary : legacyPlaceInputColors.placeholder}
             autoCorrect={false}
             returnKeyType="search"
           />
         </View>
 
         {loading ? (
-          <ActivityIndicator size="small" color={useSkyMobility ? sky.primaryStrong : color} style={styles.right} />
+          <ActivityIndicator size="small" color={useFreshMobility ? F.primary : color} style={styles.right} />
         ) : hasCoords ? (
-          <Text style={[styles.check, useSkyMobility && skyStyles.check]}>✓</Text>
+          <Text style={[styles.check, useFreshMobility && freshMobilityStyles.check]}>✓</Text>
         ) : null}
 
         <TouchableOpacity
-          style={[styles.pinBtn, useSkyMobility && skyStyles.pinBtn]}
+          style={[styles.pinBtn, useFreshMobility && freshMobilityStyles.pinBtn]}
           onPress={onPickMap}
           accessibilityRole="button"
           accessibilityLabel={`Pick ${label} on map`}
         >
-          {useSkyMobility ? (
-            <Icon name="map-marker-outline" size={22} color={sky.primaryStrong} />
+          {useFreshMobility ? (
+            <Icon name="map-marker-outline" size={22} color={F.primary} />
           ) : (
             <Text style={styles.pin}>📍</Text>
           )}
@@ -200,32 +200,32 @@ export default function PlaceInput({
       </View>
 
       {showList && (
-        <View style={[styles.list, useSkyMobility && skyStyles.list]}>
+        <View style={[styles.list, useFreshMobility && freshMobilityStyles.list]}>
           {loading && results.length === 0 && (
-            <Text style={[styles.hint, useSkyMobility && skyStyles.hint]}>Searching...</Text>
+            <Text style={[styles.hint, useFreshMobility && freshMobilityStyles.hint]}>Searching...</Text>
           )}
           {noResults && !loading && (
-            <Text style={[styles.hint, useSkyMobility && skyStyles.hint]}>No places found. Try another name or use the map.</Text>
+            <Text style={[styles.hint, useFreshMobility && freshMobilityStyles.hint]}>No places found. Try another name or use the map.</Text>
           )}
           {results.map((p, i) => (
             <TouchableOpacity
               key={p.id}
               style={[
                 styles.item,
-                useSkyMobility && skyStyles.item,
-                i > 0 && (useSkyMobility ? skyStyles.itemBorder : styles.itemBorder),
+                useFreshMobility && freshMobilityStyles.item,
+                i > 0 && (useFreshMobility ? freshMobilityStyles.itemBorder : styles.itemBorder),
               ]}
-              accessibilityRole={useSkyMobility ? "button" : undefined}
+              accessibilityRole={useFreshMobility ? "button" : undefined}
               onPress={() => handleSelect(p)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.itemName, useSkyMobility && skyStyles.itemName]}
-                numberOfLines={useSkyMobility ? undefined : 1}>
+              <Text style={[styles.itemName, useFreshMobility && freshMobilityStyles.itemName]}
+                numberOfLines={useFreshMobility ? undefined : 1}>
                 {p.name}
               </Text>
               {!!p.detail && (
-                <Text style={[styles.itemDetail, useSkyMobility && skyStyles.itemDetail]}
-                  numberOfLines={useSkyMobility ? undefined : 1}>
+                <Text style={[styles.itemDetail, useFreshMobility && freshMobilityStyles.itemDetail]}
+                  numberOfLines={useFreshMobility ? undefined : 1}>
                   {p.detail}
                 </Text>
               )}
@@ -241,65 +241,65 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: C.surface,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: "#E3E9EF",
+    borderColor: legacyPlaceInputColors.border,
     paddingLeft: 14,
     paddingRight: 6,
     minHeight: 58,
   },
   dot: { width: 12, height: 12, borderRadius: 6, marginRight: 12 },
   inputWrap: { flex: 1, paddingVertical: 6 },
-  label: { fontSize: 11, fontWeight: "600", color: "#6B7B8C" },
-  input: { fontSize: 16, fontWeight: "600", color: "#12263A", paddingVertical: 2 },
+  label: { fontSize: 11, fontWeight: "600", color: legacyPlaceInputColors.muted },
+  input: { fontSize: 16, fontWeight: "600", color: legacyPlaceInputColors.text, paddingVertical: 2 },
   right: { marginRight: 6 },
-  check: { color: "#1F9D63", fontSize: 16, fontWeight: "800", marginRight: 6 },
+  check: { color: legacyPlaceInputColors.success, fontSize: 16, fontWeight: "800", marginRight: 6 },
   pinBtn: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: legacyPlaceInputColors.control,
     alignItems: "center",
     justifyContent: "center",
   },
   pin: { fontSize: 18 },
 
   list: {
-    backgroundColor: "#fff",
+    backgroundColor: C.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E3E9EF",
+    borderColor: legacyPlaceInputColors.border,
     marginTop: 6,
     overflow: "hidden",
   },
-  hint: { padding: 14, fontSize: 13, color: "#6B7B8C" },
+  hint: { padding: 14, fontSize: 13, color: legacyPlaceInputColors.muted },
   item: { paddingVertical: 11, paddingHorizontal: 14 },
-  itemBorder: { borderTopWidth: 1, borderTopColor: "#EEF2F6" },
-  itemName: { fontSize: 15, fontWeight: "700", color: "#12263A" },
-  itemDetail: { fontSize: 12, color: "#6B7B8C", marginTop: 2 },
+  itemBorder: { borderTopWidth: 1, borderTopColor: legacyPlaceInputColors.divider },
+  itemName: { fontSize: 15, fontWeight: "700", color: legacyPlaceInputColors.text },
+  itemDetail: { fontSize: 12, color: legacyPlaceInputColors.muted, marginTop: 2 },
 });
 
-const skyStyles = StyleSheet.create({
+const freshMobilityStyles = StyleSheet.create({
   box: {
-    backgroundColor: sky.surface,
-    borderColor: sky.borderStrong,
+    backgroundColor: F.surface,
+    borderColor: F.border,
     borderRadius: 12,
-    minHeight: 60,
+    minHeight: 56,
   },
-  label: { fontSize: 13, color: sky.textSecondary },
-  input: { color: sky.text },
-  check: { color: sky.success },
+  label: { fontSize: 12, color: F.textSecondary },
+  input: { color: F.textPrimary },
+  check: { color: F.success },
   pinBtn: {
-    width: 48,
-    height: 48,
-    backgroundColor: sky.primaryLight,
+    width: 44,
+    height: 44,
+    backgroundColor: F.secondary,
     marginVertical: 4,
   },
-  list: { backgroundColor: sky.surface, borderColor: sky.border },
-  hint: { color: sky.textSecondary },
+  list: { backgroundColor: F.surface, borderColor: F.border },
+  hint: { color: F.textSecondary },
   item: { minHeight: 48, justifyContent: "center" },
-  itemBorder: { borderTopWidth: 1, borderTopColor: sky.divider },
-  itemName: { color: sky.text },
-  itemDetail: { color: sky.textSecondary },
+  itemBorder: { borderTopWidth: 1, borderTopColor: F.border },
+  itemName: { color: F.textPrimary },
+  itemDetail: { color: F.textSecondary },
 });

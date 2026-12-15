@@ -78,20 +78,18 @@ export function PressScale({
   );
 }
 
-export function SkelBox({ width, height, radius = 8, strong = false, style }) {
+export function SkelBox({ width, height, radius = 8, strong = false, color, style }) {
   return (
     <View
       style={[
-        { width, height, borderRadius: radius, backgroundColor: strong ? C.line : C.border },
+        { width, height, borderRadius: radius, backgroundColor: color ?? (strong ? C.line : C.border) },
         style,
       ]}
     />
   );
 }
 
-const shimmerColors = [withAlpha(C.primary, 0), withAlpha(C.primary, 0.18), withAlpha(C.primary, 0)];
-
-export function ShimmerCard({ children, style }) {
+export function ShimmerCard({ children, style, highlightColor = C.primary }) {
   const sweep = useRef(new Animated.Value(0)).current;
   const [cardWidth, setCardWidth] = useState(0);
   const hasMeasured = cardWidth > 0;
@@ -111,6 +109,7 @@ export function ShimmerCard({ children, style }) {
   }, [hasMeasured, sweep]);
 
   const bandWidth = Math.max(cardWidth * 0.6, 120);
+  const clearHighlight = withAlpha(highlightColor, 0);
   const translateX = sweep.interpolate({
     inputRange: [0, 1],
     outputRange: [-bandWidth, cardWidth + bandWidth],
@@ -130,7 +129,7 @@ export function ShimmerCard({ children, style }) {
           style={[styles.sweep, { width: bandWidth, transform: [{ translateX }, { skewX: '-18deg' }] }]}
         >
           <LinearGradient
-            colors={shimmerColors}
+            colors={[clearHighlight, withAlpha(highlightColor, 0.18), clearHighlight]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={StyleSheet.absoluteFill}
