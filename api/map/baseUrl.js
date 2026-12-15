@@ -10,8 +10,8 @@ export function getApiBaseUrl() {
     }
 
     if (Platform.OS === "android") {
-        return "http://10.48.35.52:5000";
+        return "http://192.168.8.159:5000";
     }
 
-    return "http://10.48.35.52:5000";
+    return "http://192.168.8.159:5000";
 }

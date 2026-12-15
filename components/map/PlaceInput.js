@@ -8,6 +8,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
+
+import { colors as sky } from "../../thema/newcolros";
 
 // Photon = free OpenStreetMap search. No API key.
 const PHOTON_URL = "https://photon.komoot.io/api/";
@@ -46,6 +49,7 @@ function toPlace(feature) {
  *  onSelect     called with { name, latitude, longitude } when a suggestion is tapped
  *  onPickMap    called when the pin button is tapped
  *  hasCoords    true when the parent has coordinates for the current text
+ *  appearance   "skyMobility" opts into the revised visual treatment
  */
 export default function PlaceInput({
   label,
@@ -55,7 +59,9 @@ export default function PlaceInput({
   onSelect,
   onPickMap,
   hasCoords,
+  appearance,
 }) {
+  const useSkyMobility = appearance === "skyMobility";
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [noResults, setNoResults] = useState(false);
@@ -151,59 +157,75 @@ export default function PlaceInput({
 
   return (
     <View>
-      <View style={[styles.box, focused && { borderColor: color }]}>
+      <View style={[
+        styles.box,
+        useSkyMobility && skyStyles.box,
+        focused && { borderColor: useSkyMobility ? sky.primaryStrong : color },
+      ]}>
         <View style={[styles.dot, { backgroundColor: color }]} />
         <View style={styles.inputWrap}>
-          <Text style={styles.label}>{label}</Text>
+          <Text style={[styles.label, useSkyMobility && skyStyles.label]}>{label}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, useSkyMobility && skyStyles.input]}
+            accessibilityLabel={useSkyMobility ? label : undefined}
             value={value}
             onChangeText={handleChange}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 600)}
             placeholder="Search a place"
-            placeholderTextColor="#9AA7B4"
+            placeholderTextColor={useSkyMobility ? sky.textMuted : "#9AA7B4"}
             autoCorrect={false}
             returnKeyType="search"
           />
         </View>
 
         {loading ? (
-          <ActivityIndicator size="small" color={color} style={styles.right} />
+          <ActivityIndicator size="small" color={useSkyMobility ? sky.primaryStrong : color} style={styles.right} />
         ) : hasCoords ? (
-          <Text style={styles.check}>✓</Text>
+          <Text style={[styles.check, useSkyMobility && skyStyles.check]}>✓</Text>
         ) : null}
 
         <TouchableOpacity
-          style={styles.pinBtn}
+          style={[styles.pinBtn, useSkyMobility && skyStyles.pinBtn]}
           onPress={onPickMap}
           accessibilityRole="button"
           accessibilityLabel={`Pick ${label} on map`}
         >
-          <Text style={styles.pin}>📍</Text>
+          {useSkyMobility ? (
+            <Icon name="map-marker-outline" size={22} color={sky.primaryStrong} />
+          ) : (
+            <Text style={styles.pin}>📍</Text>
+          )}
         </TouchableOpacity>
       </View>
 
       {showList && (
-        <View style={styles.list}>
+        <View style={[styles.list, useSkyMobility && skyStyles.list]}>
           {loading && results.length === 0 && (
-            <Text style={styles.hint}>Searching...</Text>
+            <Text style={[styles.hint, useSkyMobility && skyStyles.hint]}>Searching...</Text>
           )}
           {noResults && !loading && (
-            <Text style={styles.hint}>No places found. Try another name or use the map.</Text>
+            <Text style={[styles.hint, useSkyMobility && skyStyles.hint]}>No places found. Try another name or use the map.</Text>
           )}
           {results.map((p, i) => (
             <TouchableOpacity
               key={p.id}
-              style={[styles.item, i > 0 && styles.itemBorder]}
+              style={[
+                styles.item,
+                useSkyMobility && skyStyles.item,
+                i > 0 && (useSkyMobility ? skyStyles.itemBorder : styles.itemBorder),
+              ]}
+              accessibilityRole={useSkyMobility ? "button" : undefined}
               onPress={() => handleSelect(p)}
               activeOpacity={0.7}
             >
-              <Text style={styles.itemName} numberOfLines={1}>
+              <Text style={[styles.itemName, useSkyMobility && skyStyles.itemName]}
+                numberOfLines={useSkyMobility ? undefined : 1}>
                 {p.name}
               </Text>
               {!!p.detail && (
-                <Text style={styles.itemDetail} numberOfLines={1}>
+                <Text style={[styles.itemDetail, useSkyMobility && skyStyles.itemDetail]}
+                  numberOfLines={useSkyMobility ? undefined : 1}>
                   {p.detail}
                 </Text>
               )}
@@ -256,4 +278,28 @@ const styles = StyleSheet.create({
   itemBorder: { borderTopWidth: 1, borderTopColor: "#EEF2F6" },
   itemName: { fontSize: 15, fontWeight: "700", color: "#12263A" },
   itemDetail: { fontSize: 12, color: "#6B7B8C", marginTop: 2 },
+});
+
+const skyStyles = StyleSheet.create({
+  box: {
+    backgroundColor: sky.surface,
+    borderColor: sky.borderStrong,
+    borderRadius: 12,
+    minHeight: 60,
+  },
+  label: { fontSize: 13, color: sky.textSecondary },
+  input: { color: sky.text },
+  check: { color: sky.success },
+  pinBtn: {
+    width: 48,
+    height: 48,
+    backgroundColor: sky.primaryLight,
+    marginVertical: 4,
+  },
+  list: { backgroundColor: sky.surface, borderColor: sky.border },
+  hint: { color: sky.textSecondary },
+  item: { minHeight: 48, justifyContent: "center" },
+  itemBorder: { borderTopWidth: 1, borderTopColor: sky.divider },
+  itemName: { color: sky.text },
+  itemDetail: { color: sky.textSecondary },
 });
