@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -83,6 +84,7 @@ export default function RequestDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busyAction, setBusyAction] = useState(null);
+  const actionInFlight = useRef(false);
   const [reasonFor, setReasonFor] = useState(null);
 
   // Return to the incoming requests screen.
@@ -109,7 +111,6 @@ export default function RequestDetailsScreen() {
       setError(null);
 
       const data = await getRequestDetails(bookingId);
-      console.log(data);
 
       if (!data) {
         throw new Error('Booking details were not returned by the server.');
@@ -138,6 +139,8 @@ export default function RequestDetailsScreen() {
     successMessage,
     returnToList = false
   ) {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusyAction(action);
 
     try {
@@ -171,15 +174,10 @@ export default function RequestDetailsScreen() {
       setReasonFor(null);
 
       if (err.status === 409) {
+        await load();
         Alert.alert(
-          'Request already changed',
+          'Could not update request',
           err.message || 'This booking has already been updated.',
-          [
-            {
-              text: 'OK',
-              onPress: load,
-            },
-          ]
         );
       } else {
         Alert.alert(
@@ -188,6 +186,7 @@ export default function RequestDetailsScreen() {
         );
       }
     } finally {
+      actionInFlight.current = false;
       setBusyAction(null);
     }
   }
@@ -197,6 +196,7 @@ export default function RequestDetailsScreen() {
   // ---------------------------------------------------------------------------
 
   function handleAccept() {
+    if (actionInFlight.current || !booking?.allowedActions?.includes('ACCEPT')) return;
     Alert.alert(
       'Accept this request?',
       `${booking.requestedSeats} seat(s) will be reserved for this passenger.`,
@@ -587,7 +587,7 @@ export default function RequestDetailsScreen() {
 
           {can('ACCEPT') ? (
             <ActionButton
-              label="Accept"
+              label="Accept request"
               icon="check"
               variant="primary"
               busy={busyAction === 'ACCEPT'}

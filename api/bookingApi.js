@@ -301,7 +301,7 @@ export function completeBooking(bookingId) {
 // ---------------------------------------------------------------------------
 // D9 - Get passenger booking by ID
 //
-// Uses existing passenger booking list.
+// GET /api/v1/bookings/:bookingId
 // ---------------------------------------------------------------------------
 
 export async function getPassengerBookingById(bookingId) {
@@ -313,23 +313,5 @@ export async function getPassengerBookingById(bookingId) {
     );
   }
 
-  const rows = await getAllPassengerRequests();
-
-  const list = Array.isArray(rows) ? rows : [];
-
-  const row = list.find(
-    (item) =>
-      String(item.booking_id ?? item.bookingId) ===
-      String(bookingId),
-  );
-
-  if (!row) {
-    throw new ApiError(
-      'This booking could not be found.',
-      404,
-      'BOOKING_NOT_FOUND',
-    );
-  }
-
-  return row;
+  return request(`/${encodeURIComponent(bookingId)}`);
 }

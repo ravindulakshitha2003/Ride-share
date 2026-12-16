@@ -19,6 +19,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import NotificationBell from '../../components/notifications/notificationBell';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -289,6 +290,7 @@ export default function VehiclePage() {
                 <Text style={styles.eyebrow}>DRIVER GARAGE</Text>
                 <Text style={styles.heading}>My vehicles</Text>
               </View>
+              <NotificationBell />
               <Pressable onPress={() => router.push('/Addvehical')} style={styles.addIconButton} accessibilityRole="button" accessibilityLabel="Add a vehicle">
                 <Icon name="plus" size={24} color={C.white} />
               </Pressable>

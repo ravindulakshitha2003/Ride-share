@@ -2,16 +2,11 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../../theme/colors';
-import { useNotifications } from '../../context/notificationContext';
-import { AuthProvider } from '../../context/authContext';
 import AuthGate from '../../components/AuthGate';
 
 
 export default function DashboardLayout() {
-  const { unreadCount } = useNotifications();
-
   return (
-    <AuthProvider>
       <AuthGate allowedRoles={['driver']}>
         <Tabs
           screenOptions={{
@@ -116,6 +111,5 @@ export default function DashboardLayout() {
           
         </Tabs>
     </AuthGate>
-    </AuthProvider>
   );
 }

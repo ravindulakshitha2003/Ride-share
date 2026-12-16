@@ -197,7 +197,7 @@ export default function PassengerBookingDetailsScreen() {
   }, [load]);
 
   const goBack = () =>
-    router.canGoBack() ? router.back() : router.replace('/(booking)/MyRequestsScreen');
+    router.canGoBack() ? router.back() : router.replace('/(dashbord)/MyRequestsScreen');
 
   const openPickupInMaps = async () => {
     if (booking?.pickupLat == null || booking?.pickupLng == null) return;

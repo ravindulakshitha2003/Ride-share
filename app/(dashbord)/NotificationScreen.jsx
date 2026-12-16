@@ -27,7 +27,8 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { useNotifications } from '../../hooks/useNotifications';
+import { useNotifications } from '../../context/notificationContext';
+import { getBookingNotificationRole } from '../../utils/bookingNotification';
 import useAuth from '../../hooks/useAuth';
 import { withAlpha } from '../../components/booking/bookingUi';
 import { colors } from '../../theme/colors';
@@ -76,7 +77,6 @@ const SHADOW = Platform.select({
    (add more types here if needed)
 ======================================================= */
 
-const REQUEST_NOTIFICATION_TYPES = ['booking.created'];
 
 /* =======================================================
    ANIMATED PRESSABLE
@@ -96,6 +96,7 @@ function PressScale({ onPress, disabled, style, children }) {
 
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
       onPressIn={() => animateTo(0.97)}
@@ -177,7 +178,11 @@ function getEventMeta(type) {
       };
 
     case 'booking.created':
+    case 'booking.accepted':
     case 'booking.confirmed':
+    case 'booking.rejected':
+    case 'booking.cancelled':
+    case 'booking.completed':
       return {
         icon: 'seat-passenger',
         tag: 'Booking Alert',
@@ -215,10 +220,8 @@ function getEventMeta(type) {
 
 function NotificationCard({
   item,
-  userRole,
+  userId,
   onMarkAsRead,
-  onNavigateDetails,
-  onNavigateRequest,
   onNavigateBooking,
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -226,25 +229,17 @@ function NotificationCard({
   const isUnread = !item.readAt;
   const meta = getEventMeta(item.type);
 
-  const { origin, destination, rideId } = item.data || {};
+  const { origin, destination } = item.data || {};
 
   // The booking id sent by the backend inside notification.data
   const bookingId =
     item.data?.bookingId ?? item.data?.booking_id ?? null;
 
-  const isBookingNotification = item.type?.startsWith('booking.');
-  const isPassenger = userRole === 'passenger';
-  const isDriver = userRole === 'driver';
+  const recipientRole = getBookingNotificationRole(item, userId);
 
-  // Drivers retain the existing incoming-request shortcut.
-  const canOpenRequest =
-    isDriver && REQUEST_NOTIFICATION_TYPES.includes(item.type) && !!bookingId;
-
-  // Both roles use bookingId for booking notifications, but open their own page.
-  const canOpenBooking =
-    isBookingNotification &&
-    !!bookingId &&
-    (isPassenger || isDriver);
+  const isPassenger = recipientRole === 'PASSENGER';
+  const isNewRequest = recipientRole === 'DRIVER' && item.type === 'booking.created';
+  const actionLabel = isPassenger ? 'View booking' : isNewRequest ? 'Review request' : 'View request';
 
   const markReadIfNeeded = () => {
     if (isUnread && typeof onMarkAsRead === 'function') {
@@ -263,13 +258,9 @@ function NotificationCard({
     setExpanded((previous) => !previous);
   };
 
-  // Open the driver's request details page for this booking.
-  const handleOpenRequest = () => {
+  const handleOpenBooking = () => {
     markReadIfNeeded();
-
-    if (typeof onNavigateRequest === 'function') {
-      onNavigateRequest(bookingId);
-    }
+    onNavigateBooking(bookingId, isPassenger);
   };
 
   return (
@@ -304,12 +295,10 @@ function NotificationCard({
         {item.title}
       </Text>
 
-      {/* Quick access: request notifications show the button right away */}
-      {canOpenRequest ? (
-        <PressScale onPress={handleOpenRequest} style={styles.actionBtn}>
-          <Icon name="clipboard-text-outline" size={18} color={C.white} />
-          <Text style={styles.actionBtnText}>View request details</Text>
-          <Icon name="chevron-right" size={18} color={C.white} />
+      {bookingId && recipientRole ? (
+        <PressScale onPress={handleOpenBooking} style={isNewRequest ? styles.actionBtn : styles.actionBtnOutline}>
+          <Text style={isNewRequest ? styles.actionBtnText : styles.actionBtnOutlineText}>{actionLabel}</Text>
+          <Icon name="chevron-right" size={18} color={isNewRequest ? C.white : C.primary} />
         </PressScale>
       ) : null}
 
@@ -357,25 +346,6 @@ function NotificationCard({
             </View>
           )}
 
-          {/* Booking notifications open the role-specific booking details page. */}
-          {canOpenBooking ? (
-            <View style={styles.footerRow}>
-              <PressScale
-                onPress={() => {
-                  if (typeof onNavigateBooking === 'function') {
-                    markReadIfNeeded();
-                    onNavigateBooking(bookingId, isPassenger);
-                  }
-                }}
-                style={styles.actionBtnOutline}
-              >
-                <Text style={styles.actionBtnOutlineText}>
-                  View Booking Details
-                </Text>
-                <Icon name="arrow-right" size={15} color={C.primary} />
-              </PressScale>
-            </View>
-          ) : null}
         </View>
       )}
     </View>
@@ -392,7 +362,7 @@ export default function NotificationScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useAuth();
-  const userRole = user?.role?.toLowerCase();
+  const userId = user?.id ?? user?._id;
 
   const [filterMode, setFilterMode] = useState('all');
 
@@ -401,10 +371,11 @@ export default function NotificationScreen() {
     unreadCount,
     loading,
     refreshing,
+    error,
     refresh,
     markAsRead,
     markAllAsRead,
-  } = useNotifications(12000);
+  } = useNotifications();
 
   // Filter notifications.
   const displayedList = useMemo(() => {
@@ -415,39 +386,7 @@ export default function NotificationScreen() {
     return notifications;
   }, [notifications, filterMode]);
 
-  // Navigate to ride details.
-  const handleNavigateRide = useCallback(
-    (rideId) => {
-      router.push({
-        pathname: '/ride-details',
-        params: {
-          rideId: String(rideId),
-        },
-      });
-    },
-    [router]
-  );
-
-  // Navigate to the driver's request details (only the bookingId is needed;
-  // RequestDetailsScreen fetches the rest itself).
-  const handleNavigateRequest = useCallback(
-    (bookingId) => {
-      if (!bookingId) {
-        console.warn('Cannot open request: bookingId is missing.');
-        return;
-      }
-
-      router.push({
-        pathname: '/(booking)/RequestDetailsScreen',
-        params: {
-          bookingId: String(bookingId),
-        },
-      });
-    },
-    [router]
-  );
-
-  // Open the correct booking details screen for the logged-in role.
+  // Open the details screen for the recipient's role on this booking.
   const handleNavigateBooking = useCallback(
     (bookingId, isPassenger) => {
       if (!bookingId) {
@@ -504,6 +443,16 @@ export default function NotificationScreen() {
         )}
       </View>
 
+      {user?.role?.toLowerCase() === 'driver' && (
+        <PressScale
+          onPress={() => router.push('/(booking)/IncomingRequestsScreen')}
+          style={[styles.markAllBtn, styles.incomingRequestsBtn]}
+        >
+          <Icon name="clipboard-text-outline" size={16} color={C.primary} />
+          <Text style={styles.markAllText}>Incoming requests</Text>
+        </PressScale>
+      )}
+
       {/* Filter tabs */}
       <View style={styles.tabsWrap}>
         <Pressable
@@ -557,10 +506,8 @@ export default function NotificationScreen() {
           renderItem={({ item }) => (
             <MemoNotificationCard
               item={item}
-              userRole={userRole}
+              userId={userId}
               onMarkAsRead={markAsRead}
-              onNavigateDetails={handleNavigateRide}
-              onNavigateRequest={handleNavigateRequest}
               onNavigateBooking={handleNavigateBooking}
             />
           )}
@@ -595,11 +542,10 @@ export default function NotificationScreen() {
                   <Icon name="bell-off-outline" size={40} color={C.primary} />
                 </View>
 
-                <Text style={styles.emptyHeading}>No notifications</Text>
+                <Text style={styles.emptyHeading}>{error ? 'Could not load alerts' : 'No notifications'}</Text>
 
                 <Text style={styles.emptySubheading}>
-                  You're all caught up! You'll receive updates here when rides
-                  are published or booked.
+                  {error || "You're all caught up! You'll receive updates here when rides are published or booked."}
                 </Text>
               </View>
             )
@@ -678,6 +624,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginLeft: SP.xs,
   },
+  incomingRequestsBtn: { alignSelf: 'flex-start' },
 
   tabsWrap: {
     flexDirection: 'row',
@@ -777,6 +724,7 @@ const styles = StyleSheet.create({
     marginHorizontal: SP.sm,
   },
   actionBtnOutline: {
+    marginTop: SP.md,
     height: 44,
     borderRadius: R.md,
     borderWidth: 1.5,
@@ -854,7 +802,6 @@ const styles = StyleSheet.create({
     marginLeft: 7,
     marginVertical: 2,
   },
-  footerRow: { marginTop: SP.md },
 
   /* Empty */
   emptyWrap: {

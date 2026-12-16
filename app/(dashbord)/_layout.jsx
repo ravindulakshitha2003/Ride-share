@@ -2,16 +2,14 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '../../theme/colors';
-//import { useNotifications } from '../../context/notificationContext';
-import { AuthProvider } from '../../context/authContext';
+import { useNotifications } from '../../context/notificationContext';
 import AuthGate from '../../components/AuthGate';
 
 
 export default function DashboardLayout() {
-  // const { unreadCount } = useNotifications();
+  const { unreadCount } = useNotifications();
 
   return (
-    <AuthProvider>
       <AuthGate>
         <Tabs
           screenOptions={{
@@ -84,40 +82,11 @@ export default function DashboardLayout() {
             }}
           />
 
-          {/* Notifications */}
-          {/* <Tabs.Screen
-            name="notifications"
-            options={{
-              title: 'Alerts',
-              tabBarIcon: ({ focused, color }) => (
-                <Ionicons
-                  name={
-                    focused
-                      ? 'notifications'
-                      : 'notifications-outline'
-                  }
-                  size={25}
-                  color={color}
-                />
-              ),
-              // tabBarBadge:
-              //   unreadCount > 0
-              //     ? unreadCount > 99
-              //       ? '99+'
-              //       : unreadCount
-              //     : undefined,
-              // tabBarBadgeStyle: {
-              //   backgroundColor: colors.error,
-              //   color: colors.white,
-              //   fontSize: 10,
-              //   fontWeight: '700',
-              // },
-            }}
-          /> */}
-            <Tabs.Screen
+          <Tabs.Screen
             name="NotificationScreen"
             options={{
               title: 'Alerts',
+              tabBarBadge: unreadCount ? (unreadCount > 99 ? '99+' : unreadCount) : undefined,
               tabBarIcon: ({ focused, color }) => (
                 <Ionicons
                   name={
@@ -129,18 +98,6 @@ export default function DashboardLayout() {
                   color={color}
                 />
               ),
-              // tabBarBadge:
-              //   unreadCount > 0
-              //     ? unreadCount > 99
-              //       ? '99+'
-              //       : unreadCount
-              //     : undefined,
-              // tabBarBadgeStyle: {
-              //   backgroundColor: colors.error,
-              //   color: colors.white,
-              //   fontSize: 10,
-              //   fontWeight: '700',
-              // },
             }}
           />
 
@@ -186,6 +143,5 @@ export default function DashboardLayout() {
           
         </Tabs>
       </AuthGate>
-    </AuthProvider>
   );
 }

@@ -28,8 +28,6 @@ const index = () => {
       {/* <Link href={'/Vehicle'} > vehical more details  </Link> */}
 
 
-     {/* <Link href={'/notifications_old'} > notifications4  </Link>
-     <Link href={'/notifications'} > notifications new  </Link> */}
 
            {/* TEMP: Ratings & reviews test links */}
       <Link href={'/reviews'} > My reviews  </Link>

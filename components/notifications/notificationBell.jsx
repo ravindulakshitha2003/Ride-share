@@ -11,7 +11,9 @@ export default function NotificationBell() {
 
   return (
     <TouchableOpacity
-      onPress={() => router.push("/notifications")}
+      onPress={() => router.navigate("/(dashbord)/NotificationScreen")}
+      accessibilityRole="button"
+      accessibilityLabel={unreadCount > 0 ? `Alerts, ${unreadCount} unread` : "Alerts"}
       hitSlop={10}
       style={styles.wrap}
     >

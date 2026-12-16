@@ -1,6 +1,4 @@
-
-import { useCallback, useEffect, useState } from 'react';
-
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   fetchNotifications,
   fetchUnreadCount,
@@ -8,219 +6,100 @@ import {
   markAllNotificationsAsRead,
 } from '../services/notificationService';
 
-export function useNotifications(pollInterval = 12000) {
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+const EMPTY_FEED = { notifications: [], unreadCount: 0, error: null };
+const POLL_INTERVAL_MS = 12000;
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+export function useNotifications(userId) {
+  const session = useMemo(() => ({
+    active: false,
+    pending: Promise.resolve(),
+    feed: EMPTY_FEED,
+    loadingFeed: null,
+  }), [userId]);
+  const [result, setResult] = useState(null);
+  const [refreshingSession, setRefreshingSession] = useState(null);
 
-  const [error, setError] = useState(null);
+  useLayoutEffect(() => {
+    session.active = Boolean(userId);
+    return () => { session.active = false; };
+  }, [session, userId]);
 
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 20,
-    total: 0,
-    totalPages: 0,
-  });
+  const update = useCallback((changes) => {
+    if (!session.active) return;
+    session.feed = { ...session.feed, ...changes };
+    setResult({ session, feed: session.feed });
+  }, [session]);
 
-  // Fetch the first page of notifications and unread count.
-  const loadNotifications = useCallback(async () => {
-    try {
-      setError(null);
+  // Serialize reads and mutations so a poll cannot restore a stale unread count.
+  const enqueue = useCallback((operation) => {
+    const next = session.pending.then(() => {
+      if (session.active) return operation();
+    });
+    session.pending = next.catch(() => {});
+    return next;
+  }, [session]);
 
-      const [notificationResult, countResult] = await Promise.all([
-        fetchNotifications(1, 20),
-        fetchUnreadCount(),
-      ]);
+  const load = useCallback(() => {
+    if (session.loadingFeed) return session.loadingFeed;
 
-      setNotifications(notificationResult.notifications || []);
-
-      setPagination(
-        notificationResult.pagination || {
-          page: 1,
-          limit: 20,
-          total: 0,
-          totalPages: 0,
-        }
-      );
-
-      setUnreadCount(Number(countResult) || 0);
-    } catch (err) {
-      console.error(
-        'Notification loading failed:',
-        err.response?.data || err.message
-      );
-
-      setError(
-        err.response?.data?.message ||
-          'Unable to load notifications. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Initial loading.
-  useEffect(() => {
-    loadNotifications();
-  }, [loadNotifications]);
-
-  // Automatically refresh notifications.
-  useEffect(() => {
-    if (!pollInterval || pollInterval <= 0) {
-      return undefined;
-    }
-
-    const intervalId = setInterval(() => {
-      loadNotifications();
-    }, pollInterval);
-
-    return () => clearInterval(intervalId);
-  }, [loadNotifications, pollInterval]);
-
-  // Pull-to-refresh.
-  const refreshNotifications = useCallback(async () => {
-    setRefreshing(true);
-
-    try {
-      await loadNotifications();
-    } finally {
-      setRefreshing(false);
-    }
-  }, [loadNotifications]);
-
-  // Load the next page.
-  const loadMoreNotifications = useCallback(async () => {
-    if (
-      loadingMore ||
-      loading ||
-      pagination.page >= pagination.totalPages
-    ) {
-      return;
-    }
-
-    const nextPage = pagination.page + 1;
-
-    setLoadingMore(true);
-
-    try {
-      const result = await fetchNotifications(nextPage, 20);
-
-      setNotifications((previous) => {
-        const existingIds = new Set(
-          previous.map((item) => item._id)
-        );
-
-        const newItems = (result.notifications || []).filter(
-          (item) => !existingIds.has(item._id)
-        );
-
-        return [...previous, ...newItems];
-      });
-
-      if (result.pagination) {
-        setPagination(result.pagination);
-      }
-    } catch (err) {
-      console.error(
-        'Loading more notifications failed:',
-        err.response?.data || err.message
-      );
-    } finally {
-      setLoadingMore(false);
-    }
-  }, [loadingMore, loading, pagination]);
-
-  // Mark one notification as read.
-  const markRead = useCallback(
-    async (notificationId) => {
-      const notification = notifications.find(
-        (item) => item._id === notificationId
-      );
-
-      if (!notification || notification.readAt) {
-        return;
-      }
-
+    session.loadingFeed = enqueue(async () => {
       try {
-        await markNotificationAsRead(notificationId);
-
-        const readAt = new Date().toISOString();
-
-        setNotifications((previous) =>
-          previous.map((item) =>
-            item._id === notificationId
-              ? { ...item, readAt }
-              : item
-          )
-        );
-
-        setUnreadCount((previous) => Math.max(0, previous - 1));
-      } catch (err) {
-        console.error(
-          'Mark notification as read failed:',
-          err.response?.data || err.message
-        );
-
-        throw err;
+        const [page, unreadCount] = await Promise.all([
+          fetchNotifications(),
+          fetchUnreadCount(),
+        ]);
+        update({ notifications: page.notifications ?? [], unreadCount: Number(unreadCount) || 0, error: null });
+      } catch (error) {
+        update({ error: error.response?.data?.message || 'Unable to load notifications. Pull down to try again.' });
       }
-    },
-    [notifications]
-  );
+    }).finally(() => { session.loadingFeed = null; });
 
-  // Mark all notifications as read.
-  const markAllRead = useCallback(async () => {
-    if (unreadCount === 0) {
-      return;
-    }
+    return session.loadingFeed;
+  }, [enqueue, session, update]);
 
+  useEffect(() => {
+    if (!userId) return;
+    load();
+    const interval = setInterval(load, POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [load, userId]);
+
+  const refresh = useCallback(async () => {
+    setRefreshingSession(session);
     try {
-      await markAllNotificationsAsRead();
-
-      const readAt = new Date().toISOString();
-
-      setNotifications((previous) =>
-        previous.map((item) => ({
-          ...item,
-          readAt: item.readAt || readAt,
-        }))
-      );
-
-      setUnreadCount(0);
-    } catch (err) {
-      console.error(
-        'Mark all notifications as read failed:',
-        err.response?.data || err.message
-      );
-
-      throw err;
+      await load();
+    } finally {
+      setRefreshingSession((current) => current === session ? null : current);
     }
-  }, [unreadCount]);
+  }, [load, session]);
+
+  const markAsRead = useCallback((id) => enqueue(async () => {
+    const { notifications, unreadCount } = session.feed;
+    if (!notifications.some((item) => item._id === id && !item.readAt)) return;
+
+    await markNotificationAsRead(id);
+    const readAt = new Date().toISOString();
+    update({
+      notifications: notifications.map((item) => item._id === id ? { ...item, readAt } : item),
+      unreadCount: Math.max(0, unreadCount - 1),
+    });
+  }), [enqueue, session, update]);
+
+  const markAllAsRead = useCallback(() => enqueue(async () => {
+    await markAllNotificationsAsRead();
+    const readAt = new Date().toISOString();
+    update({
+      notifications: session.feed.notifications.map((item) => ({ ...item, readAt: item.readAt || readAt })),
+      unreadCount: 0,
+    });
+  }), [enqueue, session, update]);
 
   return {
-    notifications,
-    unreadCount,
-
-    loading,
-    refreshing,
-    loadingMore,
-    error,
-
-    pagination,
-
-    loadNotifications,
-    refreshNotifications,
-    loadMoreNotifications,
-
-    // Original function names.
-    markRead,
-    markAllRead,
-
-    // Names expected by NotificationScreen.
-    refresh: refreshNotifications,
-    markAsRead: markRead,
-    markAllAsRead: markAllRead,
+    ...(result?.session === session ? result.feed : EMPTY_FEED),
+    loading: Boolean(userId) && result?.session !== session,
+    refreshing: refreshingSession === session,
+    refresh,
+    markAsRead,
+    markAllAsRead,
   };
 }
