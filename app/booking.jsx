@@ -1,8 +1,7 @@
-import React, { memo, useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,10 +11,10 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { bookRideSeat } from '../api/rideService';
-import { colors as C } from '../theme/colors';
+import { MAX_W, R, SP } from '../components/ui';
+import { freshMobility as C } from '../theme/colors';
 import { useToast } from '../context/ToastContext';
 
 function formatCurrency(amount, currency = 'Rs') {
@@ -48,6 +47,45 @@ function extractCoords(source) {
     return { latitude: Number(source.lat), longitude: Number(source.lng) };
   }
   return null;
+}
+
+function formatBookingDate(value) {
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dateOnly ? `${value}T00:00:00` : value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString(undefined, {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+    ...(dateOnly ? {} : { hour: 'numeric', minute: '2-digit' }),
+  });
+}
+
+function JourneyPoint({ label, place, destination }) {
+  return (
+    <View style={styles.point}>
+      <View style={styles.rail} importantForAccessibility="no">
+        {!destination && <View style={styles.railLine} />}
+        <Ionicons name={destination ? 'location' : 'radio-button-on'} size={21} color={C.primary} />
+      </View>
+      <View style={styles.pointCopy}>
+        <Text style={styles.caption}>{label}</Text>
+        <Text style={styles.pointName}>{place}</Text>
+      </View>
+    </View>
+  );
+}
+
+function TransferStep({ icon, title, detail }) {
+  return (
+    <View style={styles.transferStep}>
+      <View style={styles.stepIcon}>
+        <Ionicons name={icon} size={19} color={C.primary} />
+      </View>
+      <View style={styles.grow}>
+        <Text style={styles.stepTitle}>{title}</Text>
+        <Text style={styles.caption}>{detail}</Text>
+      </View>
+    </View>
+  );
 }
 
 /* =======================================================
@@ -210,246 +248,203 @@ export default function BookingScreen() {
     );
   }, [ride, selectedSeats, totalPrice, currency, originName, destinationName, router, isBooking, showToast]);
 
+  const seatLabel = `${selectedSeats} ${selectedSeats === 1 ? 'seat' : 'seats'}`;
+  const estimatedFare = formatCurrency(totalPrice, currency);
+  const pickupDistance = ride.pickup_distance_meters ?? ride.pickupDistanceMeters;
+  const rideDistance = ride.ride_distance_meters ?? ride.rideDistanceMeters;
+  const dropoffDistance = ride.dropoff_distance_meters ?? ride.dropoffDistanceMeters;
+  const pickup = formatDistance(pickupDistance);
+  const journey = formatDistance(rideDistance);
+  const dropoff = formatDistance(dropoffDistance);
+
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      {/* Top Header */}
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={C.text} />
+        <Pressable onPress={() => router.back()} style={styles.backButton}
+          accessibilityRole="button" accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={22} color={C.primary} />
         </Pressable>
-        <Text style={styles.topBarTitle}>Confirm Booking</Text>
-        <View style={{ width: 40 }} />
+        <Text style={styles.topBarTitle} accessibilityRole="header">Confirm booking</Text>
       </View>
 
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 90 }]}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Route Card Hero */}
-        <LinearGradient colors={[C.primary, C.secondary]} style={styles.heroCard}>
-          <View style={styles.heroTopRow}>
-            <View>
-              <Text style={styles.heroDate}>{departureDate}</Text>
-              <Text style={styles.heroDuration}>
-                {ride.durationMin ? `${ride.durationMin} mins travel time` : 'Confirmed Corridor'}
-              </Text>
+        <View style={styles.journeyCard}>
+          <View style={styles.journeyHeader}>
+            <View style={styles.iconTile}>
+              <Ionicons name="calendar-outline" size={20} color={C.primary} />
             </View>
-            <View style={styles.heroPriceBadge}>
-              <Text style={styles.heroPriceValue}>{formatCurrency(pricePerSeat, currency)}</Text>
-              <Text style={styles.heroPricePerSeat}>per seat</Text>
+            <View style={styles.grow}>
+              <Text style={styles.caption}>Departure</Text>
+              <Text style={styles.date}>{formatBookingDate(departureDate)}</Text>
+              {ride.durationMin ? <Text style={styles.caption}>{ride.durationMin} min travel time</Text> : null}
             </View>
           </View>
+          <JourneyPoint label="Origin" place={originName} />
+          <JourneyPoint label="Destination" place={destinationName} destination />
+        </View>
 
-          <View style={styles.heroRouteRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroPlace} numberOfLines={2}>{originName}</Text>
-            </View>
-            <Ionicons name="arrow-forward" size={20} color={C.accent} style={{ marginHorizontal: 12 }} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroPlace} numberOfLines={2}>{destinationName}</Text>
-            </View>
-          </View>
-        </LinearGradient>
-
-        {/* Seat Counter Stepper */}
         <View style={styles.card}>
           <View style={styles.stepperRow}>
-            <View>
-              <Text style={styles.sectionTitle}>Seats to Request</Text>
-              <Text style={styles.stepperSubtext}>{maxAvailableSeats} seats currently open</Text>
+            <View style={styles.seatDetails}>
+              <Text style={styles.sectionTitle} accessibilityRole="header">Seats to request</Text>
+              <Text style={styles.caption}>
+                {Number.isFinite(maxAvailableSeats)
+                  ? `${maxAvailableSeats} ${maxAvailableSeats === 1 ? 'seat' : 'seats'} available`
+                  : 'Seat availability unknown'}
+              </Text>
             </View>
             <View style={styles.stepperControls}>
               <Pressable
                 onPress={() => handleSeatChange(-1)}
                 disabled={selectedSeats <= 1}
+                accessibilityRole="button"
+                accessibilityLabel="Remove one seat"
+                accessibilityState={{ disabled: selectedSeats <= 1 }}
                 style={[styles.stepBtn, selectedSeats <= 1 && styles.stepBtnDisabled]}
               >
-                <Ionicons name="remove" size={18} color={selectedSeats <= 1 ? C.grey : C.primary} />
+                <Ionicons name="remove" size={20} color={C.textPrimary} />
               </Pressable>
-              <Text style={styles.seatCount}>{selectedSeats}</Text>
+              <Text style={styles.seatCount} accessibilityLiveRegion="polite">{selectedSeats}</Text>
               <Pressable
                 onPress={() => handleSeatChange(1)}
                 disabled={selectedSeats >= maxAvailableSeats}
+                accessibilityRole="button"
+                accessibilityLabel="Add one seat"
+                accessibilityState={{ disabled: selectedSeats >= maxAvailableSeats }}
                 style={[styles.stepBtn, selectedSeats >= maxAvailableSeats && styles.stepBtnDisabled]}
               >
-                <Ionicons name="add" size={18} color={selectedSeats >= maxAvailableSeats ? C.grey : C.primary} />
+                <Ionicons name="add" size={20} color={C.textPrimary} />
               </Pressable>
             </View>
           </View>
         </View>
 
-        {/* Pickup & Dropoff Steps */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Meeting & Arrival Points</Text>
-
-          <View style={styles.stepItem}>
-            <Ionicons name="walk-outline" size={20} color={C.primary} style={styles.stepIcon} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Walk to Pickup Point</Text>
-              <Text style={styles.stepDesc}>
-                {ride.pickup_distance_meters
-                  ? `${formatDistance(ride.pickup_distance_meters)} (${estimateWalkTime(
-                      ride.pickup_distance_meters
-                    )}) walk to meeting point`
-                  : 'Near your requested origin point'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepItem}>
-            <Ionicons name="car-outline" size={20} color={C.primary} style={styles.stepIcon} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Ride in Vehicle</Text>
-              <Text style={styles.stepDesc}>
-                {ride.ride_distance_meters
-                  ? `${formatDistance(ride.ride_distance_meters)} route corridor`
-                  : 'Main driving route'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.stepItem}>
-            <Ionicons name="location-outline" size={20} color={C.success} style={styles.stepIcon} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.stepTitle}>Walk to Final Destination</Text>
-              <Text style={styles.stepDesc}>
-                {ride.dropoff_distance_meters
-                  ? `${formatDistance(ride.dropoff_distance_meters)} walk to destination`
-                  : 'Near your requested destination'}
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Meeting and arrival points</Text>
+          <TransferStep icon="walk-outline" title="Walk to pickup"
+            detail={pickup ? `${pickup} · ${estimateWalkTime(pickupDistance)}` : 'Near your requested origin'}
+          />
+          <TransferStep icon="car-outline" title="Ride in vehicle"
+            detail={journey ? `${journey} along the route` : 'Main driving route'}
+          />
+          <TransferStep icon="location-outline" title="Walk to destination"
+            detail={dropoff ? `${dropoff} walk to your destination` : 'Near your requested destination'}
+          />
         </View>
 
-        {/* Fare Summary */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Fare Summary</Text>
+        <View style={styles.fareCard}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Fare summary</Text>
           <View style={styles.fareRow}>
-            <Text style={styles.fareLabel}>{formatCurrency(pricePerSeat, currency)} × {selectedSeats} seat(s)</Text>
-            <Text style={styles.fareValue}>{formatCurrency(totalPrice, currency)}</Text>
+            <Text style={styles.fareLabel}>Price per seat</Text>
+            <Text style={styles.fareValue}>{formatCurrency(pricePerSeat, currency)}</Text>
           </View>
-          <View style={styles.divider} />
           <View style={styles.fareRow}>
-            <Text style={styles.totalLabel}>Total Estimated Fare</Text>
-            <Text style={styles.totalValue}>{formatCurrency(totalPrice, currency)}</Text>
+            <Text style={styles.fareLabel}>Seats requested</Text>
+            <Text style={styles.fareValue}>{selectedSeats}</Text>
+          </View>
+          <View style={[styles.fareRow, styles.fareTotal]}>
+            <Text style={styles.totalLabel}>Estimated total</Text>
+            <Text style={styles.totalValue}>{estimatedFare}</Text>
           </View>
         </View>
       </ScrollView>
 
-      {/* Bottom Action Bar */}
-      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <View>
-          <Text style={styles.bottomPriceLabel}>Total Fare</Text>
-          <Text style={styles.bottomPriceValue}>{formatCurrency(totalPrice, currency)}</Text>
+      <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, SP.md) }]}>
+        <View style={styles.bottomBarContent}>
+          <View style={styles.bottomPrice}>
+            <Text style={styles.caption}>Total fare</Text>
+            <Text style={styles.bottomPriceValue}>{estimatedFare}</Text>
+          </View>
+          <Pressable
+            onPress={handleConfirmBooking}
+            disabled={isBooking}
+            accessibilityRole="button"
+            accessibilityLabel={isBooking ? 'Submitting booking request' : `Confirm ${seatLabel}`}
+            accessibilityState={{ disabled: isBooking, busy: isBooking }}
+            style={({ pressed }) => [styles.bookBtn, (pressed || isBooking) && styles.bookBtnDisabled]}
+          >
+            {isBooking && <ActivityIndicator size="small" color={C.textPrimary} />}
+            <Text style={styles.bookBtnText}>{isBooking ? 'Submitting…' : `Confirm ${seatLabel}`}</Text>
+            {!isBooking && <Ionicons name="arrow-forward" size={18} color={C.textPrimary} />}
+          </Pressable>
         </View>
-        <Pressable
-          onPress={handleConfirmBooking}
-          disabled={isBooking}
-          style={[styles.bookBtn, isBooking && styles.bookBtnDisabled]}
-        >
-          {isBooking ? (
-            <ActivityIndicator color={C.surface} />
-          ) : (
-            <Text style={styles.bookBtnText}>Confirm {selectedSeats} Seat{selectedSeats > 1 ? 's' : ''}</Text>
-          )}
-        </Pressable>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: C.background },
+  container: { flex: 1, backgroundColor: C.surface },
   topBar: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: C.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    width: '100%', maxWidth: MAX_W, alignSelf: 'center', minHeight: 56, flexDirection: 'row', gap: SP.md,
+    alignItems: 'center', paddingHorizontal: SP.lg, paddingVertical: SP.xs,
   },
-  backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  topBarTitle: { fontSize: 17, fontWeight: '700', color: C.text },
-  scrollContent: { padding: 16 },
-  heroCard: { borderRadius: 20, padding: 20, marginBottom: 16 },
-  heroTopRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 },
-  heroDate: { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
-  heroDuration: { color: 'rgba(255,255,255,0.6)', fontSize: 12, marginTop: 2 },
-  heroPriceBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 999,
+  backButton: {
+    width: 44, height: 44, borderRadius: R.sm, backgroundColor: C.secondary,
+    alignItems: 'center', justifyContent: 'center',
   },
-  heroPriceValue: { color: C.surface, fontSize: 17, fontWeight: '800' },
-  heroPricePerSeat: { color: 'rgba(255,255,255,0.7)', fontSize: 11 },
-  heroRouteRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
-  heroPlace: { color: 'rgba(255,255,255,0.95)', fontSize: 15, fontWeight: '700' },
-  card: {
-    backgroundColor: C.surface,
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: C.border,
+  topBarTitle: { flex: 1, color: C.textPrimary, fontSize: 24, fontWeight: '800' },
+  scroll: { flex: 1 },
+  scrollContent: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', padding: SP.lg, gap: SP.md },
+  grow: { flex: 1, minWidth: 0 },
+  caption: { color: C.textSecondary, fontSize: 13 },
+  journeyCard: { padding: SP.lg, borderRadius: R.md, borderWidth: 1, borderColor: C.border },
+  journeyHeader: {
+    backgroundColor: C.subtleSurface, borderRadius: R.sm, padding: SP.md,
+    flexDirection: 'row', alignItems: 'center', gap: SP.sm, marginBottom: SP.md,
   },
-  sectionTitle: { fontSize: 15, fontWeight: '800', color: C.text, marginBottom: 12 },
-  stepItem: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
-  stepIcon: { marginRight: 12, marginTop: 2 },
-  stepTitle: { fontSize: 14, fontWeight: '700', color: C.text },
-  stepDesc: { fontSize: 12, color: C.textMuted, marginTop: 2 },
-  stepperRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  stepperSubtext: { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  iconTile: {
+    width: 36, height: 36, borderRadius: R.sm, backgroundColor: C.secondary,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  date: { color: C.textPrimary, fontSize: 15, fontWeight: '700', marginVertical: SP.xs },
+  point: { flexDirection: 'row', gap: SP.sm },
+  rail: { width: 24, alignItems: 'center', paddingTop: SP.xs },
+  railLine: { position: 'absolute', top: 16, bottom: -8, width: 2, backgroundColor: C.border },
+  pointCopy: { flex: 1, paddingBottom: SP.sm },
+  pointName: { color: C.textPrimary, fontSize: 16, fontWeight: '700' },
+  card: { backgroundColor: C.surface, borderRadius: R.md, padding: SP.lg, borderWidth: 1, borderColor: C.border },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: C.textPrimary },
+  stepperRow: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.md, alignItems: 'center' },
+  seatDetails: { flexGrow: 1, flexBasis: 130, gap: SP.xs },
   stepperControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: C.border,
-    borderRadius: 999,
-    padding: 3,
+    flexDirection: 'row', alignItems: 'center', borderWidth: 1,
+    borderColor: C.border, borderRadius: R.sm, padding: SP.xs,
   },
   stepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: C.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 44, height: 44, backgroundColor: C.secondary, borderRadius: R.sm,
+    alignItems: 'center', justifyContent: 'center',
   },
-  stepBtnDisabled: { backgroundColor: C.greySoft },
-  seatCount: { minWidth: 36, textAlign: 'center', fontSize: 16, fontWeight: '800', color: C.text },
-  fareRow: { flexDirection: 'row', justifyContent: 'space-between', marginVertical: 4 },
-  fareLabel: { fontSize: 14, color: C.textMuted },
-  fareValue: { fontSize: 14, fontWeight: '600', color: C.text },
-  divider: { height: 1, backgroundColor: C.border, marginVertical: 8 },
-  totalLabel: { fontSize: 15, fontWeight: '800', color: C.text },
-  totalValue: { fontSize: 17, fontWeight: '800', color: C.primary },
-  bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: C.surface,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  stepBtnDisabled: { backgroundColor: C.disabled },
+  seatCount: { minWidth: 36, textAlign: 'center', fontSize: 16, fontWeight: '800', color: C.textPrimary },
+  transferStep: { flexDirection: 'row', alignItems: 'center', gap: SP.md, marginTop: SP.md },
+  stepIcon: {
+    width: 32, height: 32, borderRadius: R.sm, backgroundColor: C.secondary,
+    alignItems: 'center', justifyContent: 'center',
   },
-  bottomPriceLabel: { fontSize: 12, color: C.textMuted },
-  bottomPriceValue: { fontSize: 20, fontWeight: '800', color: C.primary },
+  stepTitle: { fontSize: 14, fontWeight: '700', color: C.textPrimary, marginBottom: 2 },
+  fareCard: { backgroundColor: C.subtleSurface, borderRadius: R.md, padding: SP.lg, gap: SP.sm },
+  fareRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SP.sm },
+  fareLabel: { color: C.textSecondary, fontSize: 14, flexShrink: 1 },
+  fareValue: { color: C.textPrimary, fontSize: 14, fontWeight: '600' },
+  fareTotal: { borderTopWidth: 1, borderTopColor: C.border, paddingTop: SP.sm, marginTop: SP.xs },
+  totalLabel: { color: C.textPrimary, fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  totalValue: { color: C.textPrimary, fontSize: 17, fontWeight: '800' },
+  bottomBar: { backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.border },
+  bottomBarContent: {
+    width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: SP.lg,
+    paddingTop: SP.md, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.md,
+  },
+  bottomPrice: { flexGrow: 1, flexBasis: 105 },
+  bottomPriceValue: { color: C.textPrimary, fontSize: 20, fontWeight: '800' },
   bookBtn: {
-    backgroundColor: C.primary,
-    paddingHorizontal: 24,
-    height: 48,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: C.accent, minHeight: 48, flexGrow: 1, flexBasis: 154, flexDirection: 'row',
+    gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm,
+    alignItems: 'center', justifyContent: 'center',
   },
-  bookBtnDisabled: { opacity: 0.6 },
-  bookBtnText: { color: C.surface, fontSize: 15, fontWeight: '800' },
+  bookBtnDisabled: { backgroundColor: C.disabled },
+  bookBtnText: { color: C.textPrimary, fontSize: 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
 });
