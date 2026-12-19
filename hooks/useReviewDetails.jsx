@@ -10,7 +10,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
 import useAuth from './useAuth';
-import { getReviewById, setReviewUser } from '../api/reviewApi';
+import { getReviewById } from '../api/reviewApi';
 import { normalizeReview } from '../utils/reviewFormat';
 
 export default function useReviewDetails(reviewId) {
@@ -40,7 +40,6 @@ export default function useReviewDetails(reviewId) {
       }
 
       try {
-        setReviewUser(myId);
         const data = await getReviewById(String(reviewId));
         if (thisRequest !== requestId.current) return;
         setReview(normalizeReview(data?.review ?? data));

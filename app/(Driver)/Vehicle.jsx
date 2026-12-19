@@ -24,7 +24,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
-import client from '../../api/client';
+import { getMyVehicles } from '../../api/vehicleApi';
 
 const C = {
   ...colors,
@@ -73,8 +73,7 @@ function normalizeVehicle(vehicle) {
 }
 
 async function getVehicles() {
-  const response = await client.get('/api/vehicles/me');
-  const data = response.data;
+  const data = await getMyVehicles();
   const list = Array.isArray(data) ? data : data?.vehicles || data?.data || [];
   return list.map(normalizeVehicle);
 }

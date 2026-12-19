@@ -7,12 +7,6 @@ const GENDER_MAP = {
   'Prefer not to say': 'prefer_not_to_say',
 };
 
-
-
-
-
-
-
 // Formats React Native image URI into the file format Postman sends
 function photoFile(uri) {
   const name = uri.split('/').pop() || 'profile.jpg';
@@ -126,7 +120,6 @@ export async function registerUser(payload) {
 export async function loginUser({ email, password }) {
    
   const { data } = await client.post('/api/auth/login', { email, password });
-  console.log(data);
   return data; // { message, user, token }
 }
 

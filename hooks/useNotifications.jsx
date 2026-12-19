@@ -4,7 +4,7 @@ import {
   fetchUnreadCount,
   markNotificationAsRead,
   markAllNotificationsAsRead,
-} from '../services/notificationService';
+} from '../api/notificationApi';
 
 const EMPTY_FEED = { notifications: [], unreadCount: 0, error: null };
 const POLL_INTERVAL_MS = 12000;

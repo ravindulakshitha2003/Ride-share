@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import useAuth from './useAuth';
-import { createReview, getReviewContext, setReviewUser, updateReview } from '../api/reviewApi';
+import { createReview, getReviewContext, updateReview } from '../api/reviewApi';
 import { normalizeReview, normalizeRole } from '../utils/reviewFormat';
 import {
   COMMENT_MAX,
@@ -107,7 +107,6 @@ export default function useReviewForm(bookingId, params = {}) {
     setLoadError(null);
 
     try {
-      setReviewUser(myId);
       const data = await getReviewContext(String(bookingId));
       if (!mounted.current) return;
 
@@ -231,7 +230,6 @@ export default function useReviewForm(bookingId, params = {}) {
     setSubmitError(null);
 
     try {
-      setReviewUser(myId);
       const payload = { rating, comment: trimmed };
 
       let data;

@@ -49,7 +49,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { colors } from '../../theme/colors';
-import client from '../../api/client';
+import { getMyVehicles, createVehicle } from '../../api/vehicleApi';
 import { useNotifications } from '../../context/notificationContext';
 
 /* ===========================================================================
@@ -143,13 +143,12 @@ function useReducedMotion() {
  * =========================================================================== */
 const api = {
   async listVehicles() {
-    const response = await client.get('/api/vehicles/me');
-    const data = response.data;
+    const data = await getMyVehicles();
     return Array.isArray(data) ? data : (data?.vehicles || data?.data || []);
   },
   async createVehicle(formData) {
-    const response = await client.post('/api/vehicles', formData);
-    return response.data?.vehicle || response.data?.data || response.data;
+    const data = await createVehicle(formData);
+    return data?.vehicle || data?.data || data;
   },
 };
 

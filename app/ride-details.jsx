@@ -27,7 +27,7 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { getDriverVehicleDetails } from '../api/rideDetailsService';
+import { getDriverVehicleDetails } from '../api/vehicleApi';
 import { colors as baseColors, freshMobility as colors } from '../theme/colors';
 import { withAlpha } from '../components/ui';
 import styles from '../theme/ride-details.styles';

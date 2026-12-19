@@ -3,7 +3,7 @@ import React, { useState, useRef } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 
 import { completeMapPickerSelection } from "../context/mapNavigation";
-import { getApiBaseUrl } from "../api/map/baseUrl";
+import { searchPlaces } from "../api/mapApi";
 
 import {
   View,
@@ -19,7 +19,6 @@ import {
 import { WebView } from "react-native-webview";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const API_URL = getApiBaseUrl();
 
 const INITIAL_LAT = 9.6615;
 const INITIAL_LNG = 80.0255;
@@ -164,21 +163,10 @@ export default function MapPickerScreen() {
       setSearchError("");
       setResults([]);
 
-      const response = await fetch(
-        `${API_URL}/api/geocode/search?q=${encodeURIComponent(query)}`
-      );
+      const places = await searchPlaces(query);
+      setResults(places);
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Place search failed."
-        );
-      }
-
-      setResults(data.results || []);
-
-      if (!data.results || data.results.length === 0) {
+      if (places.length === 0) {
         setSearchError("No matching places found.");
       }
 

@@ -12,7 +12,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { bookRideSeat } from '../api/rideService';
+import { bookRideSeat } from '../api/bookingApi';
 import { MAX_W, R, SP } from '../components/ui';
 import { freshMobility as C } from '../theme/colors';
 import { useToast } from '../context/ToastContext';

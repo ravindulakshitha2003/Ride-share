@@ -16,7 +16,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import PlaceInput from '../../components/map/PlaceInput';
 import { MAX_W, PressScale, R, SP, ShimmerCard, SkelBox } from '../../components/ui';
 import { setMapPickerSelectionHandler } from '../../context/mapNavigation';
-import { searchAvailableRides } from '../../api/rideService';
+import { searchAvailableRides } from '../../api/rideApi';
 import { freshMobility as C } from '../../theme/colors';
 import { useToast } from '../../context/ToastContext';
 

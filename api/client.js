@@ -1,54 +1,68 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
+import { API_URLS } from '../config/apiConfig';
 
 export const TOKEN_KEY = 'access_token';
 
-// ---------------------------------------------------------------------------
-// Backend URL:
-// - Physical phone on Wi-Fi: use your PC's LAN IP with port 4001 (or 8080 if using Nginx)
-// - Android Emulator: 'http://10.0.2.2:4001'
-// - iOS Simulator: 'http://localhost:4001'
-// ---------------------------------------------------------------------------
-//const SERVER_IP ='192.168.8.159'; // <-- Replace with your current PC Wi-Fi IP
-const SERVER_IP = '192.168.8.159';
-const PORT = '4001';             // Backend port (or 8080 if behind Nginx)
-
-const BASE_URL = `http://${SERVER_IP}:${PORT}`;
-
-const client = axios.create({
-  baseURL: BASE_URL,
-  timeout: 60000, // 60s to allow Cloudinary image uploads
-});
-
-// Automatically inject JWT Bearer token into outgoing requests
-client.interceptors.request.use(async (config) => {
-  const token = await SecureStore.getItemAsync(TOKEN_KEY);
-
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+export class ApiError extends Error {
+  constructor(message, status = 0, code, response) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.response = response;
   }
+}
 
-  return config;
-});
+// Authenticate each request with the current session, including after account changes.
+function createClient(baseURL, timeout, authenticated = true) {
+  const client = axios.create({ baseURL, timeout });
+  if (authenticated) {
+    client.interceptors.request.use(async (config) => {
+      const token = await SecureStore.getItemAsync(TOKEN_KEY);
+      if (config.requiresAuth && !token) {
+        throw new ApiError('Your session has expired. Please log in again.', 401, 'MISSING_TOKEN');
+      }
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+  }
+  return client;
+}
 
-// Enhanced error parser: displays backend validation messages & missing fields
+export const identityClient = createClient(API_URLS.identity, 60000);
+export const rideClient = createClient(API_URLS.rides, 15000);
+export const bookingClient = createClient(API_URLS.bookings, 15000);
+export const notificationClient = createClient(API_URLS.notifications, 15000);
+export const mapClient = createClient(API_URLS.map, 15000, false);
+
 export function getErrorMessage(error) {
-  if (error.response?.data) {
-    const { message, fields } = error.response.data;
-
-    if (fields && Array.isArray(fields) && fields.length > 0) {
-      return `${message}: ${fields.join(', ')}`;
-    }
-
-    if (message) return message;
+  if (error instanceof ApiError) return error.message;
+  const data = error.response?.data;
+  const details = data?.errors ?? data?.fields;
+  if (Array.isArray(details) && details.length) {
+    return [data.message, ...details.map(item => typeof item === 'string' ? item : item.message).filter(Boolean)].filter(Boolean).join(': ');
   }
-
-  if (error.request) {
-    return `Cannot reach backend at ${BASE_URL}. Check your Wi-Fi connection and IP/port.`;
-  }
-
+  if (typeof data?.message === 'string') return data.message;
+  if (typeof data?.error === 'string') return data.error;
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') return 'The request timed out. Please try again.';
+  if (error.request && !error.response) return 'Cannot reach the server. Check your connection.';
   return error.message || 'Something went wrong. Please try again.';
 }
 
-export default client;
+// Use for endpoints returning { success, data }; raw-response APIs keep their envelope.
+export async function requestData(client, url, { method = 'GET', body, query, timeout } = {}) {
+  try {
+    const response = await client.request({ url, method, data: body, params: query, timeout: timeout ?? client.defaults.timeout, requiresAuth: true });
+    if (!response.data?.success) {
+      throw new ApiError(response.data?.message || 'Invalid server response.', response.status, response.data?.code, response);
+    }
+    return response.data.data;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    const status = error.response?.status ?? 0;
+    throw new ApiError(status === 401 ? 'Your session has expired. Please log in again.' : getErrorMessage(error), status, error.response?.data?.code ?? (status ? undefined : 'NETWORK_ERROR'), error.response);
+  }
+}
+
+export default identityClient;

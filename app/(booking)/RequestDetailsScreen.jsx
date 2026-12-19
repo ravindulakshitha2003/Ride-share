@@ -46,7 +46,7 @@ import RateTripBar from '../../components/review/RateTripBar';
 
 import {
   acceptRequest,
-  cancelBookingAsDriver,
+  cancelBooking,
 
   getRequestDetails,
   rejectRequest,
@@ -237,7 +237,7 @@ export default function RequestDetailsScreen() {
     if (reasonFor === 'CANCEL') {
       runAction(
         'CANCEL',
-        () => cancelBookingAsDriver(bookingId, reason),
+        () => cancelBooking(bookingId, reason),
         'Booking cancelled.',
         true
       );

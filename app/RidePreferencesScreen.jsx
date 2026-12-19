@@ -15,7 +15,8 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '../context/RouteContext';
-import rideClient, { getRideErrorMessage } from '../api/rideClient';
+import { publishRide } from '../api/rideApi';
+import { getErrorMessage } from '../api/client';
 
 const THEME = {
   primary: '#5B4BDB',
@@ -38,8 +39,6 @@ const createStop = () => ({
   flexibleTime: false,
 });
 
-const PUBLISH_PATH = '/api/v1/route-matching/publish';
-const SEND_TO_BACKEND = true;
 
 const DEFAULT_PREFERENCES = {
   pets: 'ask_first',
@@ -207,31 +206,20 @@ export default function RidePreferencesScreen() {
     try {
       setPublishing(true);
       saveRideOptions(options);
-      console.log('📦 Publishing complete ride payload:', payload);
-
-      if (!SEND_TO_BACKEND) {
-        console.log('📦 Payload prepared but not sent to backend.');
-        return;
-      }
-
-      const response = await rideClient.post(PUBLISH_PATH, payload, {
-        timeout: 30000,
-      });
-
-      console.log('✅ Ride published:', response.data);
+      await publishRide(payload);
 
       Alert.alert('Ride published!', 'Your ride is now live.', [
         {
           text: 'OK',
           onPress: () => {
             clearRoute();
-            router.replace('/rideDetailsScreen');
+            router.replace('/(dashbord)/resultsScreen');
           },
         },
       ]);
     } catch (error) {
       console.error('Publish ride error:', error);
-      Alert.alert('Could not publish ride', getRideErrorMessage(error));
+      Alert.alert('Could not publish ride', getErrorMessage(error));
     } finally {
       setPublishing(false);
     }
