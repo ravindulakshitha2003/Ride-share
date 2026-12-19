@@ -1,3 +1,4 @@
+import TripVerificationCard from '../../components/booking/TripVerificationCard';
 // app/(booking)/PassengerBookingDetailsScreen.jsx
 // Passenger view (READ ONLY): everything about ONE booking, with entrance animation.
 //
@@ -22,6 +23,7 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import StatusBadge from '../../components/booking/StatusBadge';
+import RateTripBar from '../../components/review/RateTripBar';
 import {
   MAX_W,
   PressScale,
@@ -288,6 +290,7 @@ export default function PassengerBookingDetailsScreen() {
           />
         }
       >
+        {booking.status === 'CONFIRMED' && <TripVerificationCard key={booking.bookingId} bookingId={booking.bookingId} onRefresh={load} />}
         {/* 1. Status hero */}
         <FadeInUp index={0}>
           <View style={[styles.hero, { backgroundColor: hero.bg }]}>
@@ -451,6 +454,7 @@ export default function PassengerBookingDetailsScreen() {
           </View>
         </FadeInUp>
       </ScrollView>
+      {booking.status === 'COMPLETED' && <RateTripBar bookingId={booking.bookingId} passengerId={booking.passengerId} driverId={booking.driverId} />}
     </LinearGradient>
   );
 }

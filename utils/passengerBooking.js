@@ -8,6 +8,8 @@ export function normalizeBooking(row) {
   return {
     bookingId: pick(row, 'booking_id', 'bookingId'),
     rideId: pick(row, 'ride_id', 'rideId'),
+    passengerId: pick(row, 'passenger_id', 'passengerId'),
+    driverId: pick(row, 'driver_id', 'driverId'),
     status: pick(row, 'status', 'status'),
     requestedSeats: Number(pick(row, 'requested_seats', 'requestedSeats')) || 0,
     note: pick(row, 'note', 'note'),

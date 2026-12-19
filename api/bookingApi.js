@@ -279,7 +279,11 @@ export function cancelBookingAsDriver(bookingId, reason) {
 // PATCH /api/v1/bookings/:bookingId/complete
 // ---------------------------------------------------------------------------
 
-export function completeBooking(bookingId) {
+export function revealCompletionCode(bookingId) {
+  return request(`/${encodeURIComponent(bookingId)}/completion-code`, { method: 'POST' });
+}
+
+export function completeBooking(bookingId, code) {
   if (!bookingId) {
     return Promise.reject(
       new ApiError(
@@ -294,6 +298,7 @@ export function completeBooking(bookingId) {
     `/${encodeURIComponent(bookingId)}/complete`,
     {
       method: 'PATCH',
+      body: { code },
     }
   );
 }

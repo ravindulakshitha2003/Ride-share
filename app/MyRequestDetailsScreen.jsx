@@ -1,3 +1,4 @@
+import TripVerificationCard from '../components/booking/TripVerificationCard';
 // app/(booking)/MyRequestDetailsScreen.jsx
 // Passenger view: full details of ONE request + Cancel button.
 //
@@ -25,8 +26,8 @@ import {
   withAlpha,
 } from '../components/booking/bookingUi';
 import useCancelBooking from '../hooks/useCancelBooking';
-import { getAllPassengerRequests } from '../api/bookingApi';
-import { canCancel, normalizeBookingList } from '../utils/passengerBooking';
+import { getPassengerBookingById } from '../api/bookingApi';
+import { canCancel, normalizeBooking } from '../utils/passengerBooking';
 import { colors as C } from '../theme/colors';
 import {
   describeMode,
@@ -59,12 +60,9 @@ export default function MyRequestDetailsScreen() {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const result = await getAllPassengerRequests();
-      const found = normalizeBookingList(result).find(
-        (b) => String(b.bookingId) === String(bookingId)
-      );
+      const found = normalizeBooking(await getPassengerBookingById(bookingId));
 
-      if (!found) {
+      if (!found.bookingId) {
         setBooking(null);
         setError('This request could not be found.');
       } else {
@@ -168,6 +166,7 @@ export default function MyRequestDetailsScreen() {
         contentContainerStyle={[styles.content, (showCancel || booking.status === 'COMPLETED') && { paddingBottom: SP.xxxl }]}
         showsVerticalScrollIndicator={false}
       >
+        {booking.status === 'CONFIRMED' && <TripVerificationCard key={booking.bookingId} bookingId={booking.bookingId} onRefresh={load} />}
         {/* Summary */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>

@@ -1,3 +1,4 @@
+import TripVerificationCard from '../../components/booking/TripVerificationCard';
 // app/(booking)/RequestDetailsScreen.jsx
 
 import {
@@ -46,7 +47,7 @@ import RateTripBar from '../../components/review/RateTripBar';
 import {
   acceptRequest,
   cancelBookingAsDriver,
-  completeBooking,
+
   getRequestDetails,
   rejectRequest,
 } from '../../api/bookingApi';
@@ -247,28 +248,6 @@ export default function RequestDetailsScreen() {
   // Complete trip
   // ---------------------------------------------------------------------------
 
-  function handleComplete() {
-    Alert.alert(
-      'Mark trip as completed?',
-      'Do this after dropping off the passenger.',
-      [
-        {
-          text: 'Not yet',
-          style: 'cancel',
-        },
-        {
-          text: 'Complete',
-          onPress: () =>
-            runAction(
-              'COMPLETE',
-              () => completeBooking(bookingId),
-              'Trip marked as completed.',
-              false
-            ),
-        },
-      ]
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // Open Google Maps
@@ -398,8 +377,10 @@ export default function RequestDetailsScreen() {
 
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {can('COMPLETE') && <TripVerificationCard key={bookingId} bookingId={bookingId} driver disabled={isBusy} onRefresh={load} onCompleted={setBooking} />}
         {/* Booking summary */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>
@@ -607,16 +588,7 @@ export default function RequestDetailsScreen() {
             />
           ) : null}
 
-          {can('COMPLETE') ? (
-            <ActionButton
-              label="Complete trip"
-              icon="flag-checkered"
-              variant="primary"
-              busy={busyAction === 'COMPLETE'}
-              disabled={isBusy}
-              onPress={handleComplete}
-            />
-          ) : null}
+
         </View>
       ) : null}
 
