@@ -15,7 +15,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
-import { colors } from '../../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../../theme/colors';
+import { BackgroundCircles } from '../../components/ride/rideDesign';
 import useAuth from '../../hooks/useAuth';
 import { getErrorMessage } from '../../api/client';
 import { notify, setupNotifications } from '../../utils/notify';
@@ -55,7 +57,7 @@ function IconField({
 
         <TextInput
           style={styles.fieldInput}
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={colors.placeholder}
           secureTextEntry={isPassword && hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -71,7 +73,7 @@ function IconField({
             <Ionicons
               name={hidden ? 'eye-outline' : 'eye-off-outline'}
               size={20}
-              color="#6B7280"
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         ) : null}
@@ -195,6 +197,9 @@ export default function Login() {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Orange and teal circles behind the page */}
+      <BackgroundCircles />
+
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
@@ -205,93 +210,96 @@ export default function Login() {
           Log in to continue with Share-Ride
         </Text>
 
-        {apiError ? <Text style={styles.apiError}>{apiError}</Text> : null}
+        {/* White card, so the form stays readable on top of the circles */}
+        <View style={styles.card}>
+          {apiError ? <Text style={styles.apiError}>{apiError}</Text> : null}
 
-        <IconField
-          label="Email"
-          icon="mail-outline"
-          placeholder="you@example.com"
-          value={email}
-          onChangeText={(value) => {
-            setEmail(value);
+          <IconField
+            label="Email"
+            icon="mail-outline"
+            placeholder="you@example.com"
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
 
-            if (errors.email) {
-              setErrors((previous) => ({ ...previous, email: '' }));
+              if (errors.email) {
+                setErrors((previous) => ({ ...previous, email: '' }));
+              }
+            }}
+            error={errors.email}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!submitting}
+          />
+
+          <IconField
+            label="Password"
+            icon="lock-closed-outline"
+            placeholder="Your password"
+            value={password}
+            onChangeText={(value) => {
+              setPassword(value);
+
+              if (errors.password) {
+                setErrors((previous) => ({ ...previous, password: '' }));
+              }
+            }}
+            error={errors.password}
+            secureTextEntry
+            autoCapitalize="none"
+            editable={!submitting}
+          />
+
+          <TouchableOpacity
+            style={styles.forgot}
+            onPress={() =>
+              router.push({
+                pathname: '/(auth)/forgot-password',
+                params: { email: email.trim().toLowerCase() },
+              })
             }
-          }}
-          error={errors.email}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          autoCorrect={false}
-          editable={!submitting}
-        />
+            disabled={submitting}
+          >
+            <Text style={styles.link}>Forgot password?</Text>
+          </TouchableOpacity>
 
-        <IconField
-          label="Password"
-          icon="lock-closed-outline"
-          placeholder="Your password"
-          value={password}
-          onChangeText={(value) => {
-            setPassword(value);
+          <TouchableOpacity
+            style={[styles.button, busy && styles.buttonDisabled]}
+            onPress={handleLogin}
+            disabled={busy}
+            activeOpacity={0.8}
+          >
+            {submitting ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={styles.buttonText}>Log in</Text>
+            )}
+          </TouchableOpacity>
 
-            if (errors.password) {
-              setErrors((previous) => ({ ...previous, password: '' }));
-            }
-          }}
-          error={errors.password}
-          secureTextEntry
-          autoCapitalize="none"
-          editable={!submitting}
-        />
+          <View style={styles.dividerRow}>
+            <View style={styles.dividerLine} />
+            <Text style={styles.dividerText}>or</Text>
+            <View style={styles.dividerLine} />
+          </View>
 
-        <TouchableOpacity
-          style={styles.forgot}
-          onPress={() =>
-            router.push({
-              pathname: '/(auth)/forgot-password',
-              params: { email: email.trim().toLowerCase() },
-            })
-          }
-          disabled={submitting}
-        >
-          <Text style={styles.link}>Forgot password?</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, busy && styles.buttonDisabled]}
-          onPress={handleLogin}
-          disabled={busy}
-          activeOpacity={0.8}
-        >
-          {submitting ? (
-            <ActivityIndicator color={colors.white} />
-          ) : (
-            <Text style={styles.buttonText}>Log in</Text>
-          )}
-        </TouchableOpacity>
-
-        <View style={styles.dividerRow}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
+          <TouchableOpacity
+            style={[styles.googleButton, busy && styles.buttonDisabled]}
+            onPress={handleGoogleLogin}
+            disabled={busy}
+            activeOpacity={0.8}
+            accessibilityLabel="Continue with Google"
+          >
+            {googleLoading ? (
+              <ActivityIndicator color={colors.text} />
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={20} color="#DB4437" />
+                <Text style={styles.googleButtonText}>Continue with Google</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </View>
-
-        <TouchableOpacity
-          style={[styles.googleButton, busy && styles.buttonDisabled]}
-          onPress={handleGoogleLogin}
-          disabled={busy}
-          activeOpacity={0.8}
-          accessibilityLabel="Continue with Google"
-        >
-          {googleLoading ? (
-            <ActivityIndicator color={colors.text} />
-          ) : (
-            <>
-              <Ionicons name="logo-google" size={20} color="#DB4437" />
-              <Text style={styles.googleButtonText}>Continue with Google</Text>
-            </>
-          )}
-        </TouchableOpacity>
 
         <View style={styles.footer}>
           <Text style={styles.footerText}>Don't have an account? </Text>
@@ -334,6 +342,14 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
 
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+  },
+
   label: {
     fontSize: 14,
     fontWeight: '600',
@@ -367,6 +383,7 @@ const styles = StyleSheet.create({
 
   fieldInput: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 12,
     fontSize: 16,
     color: colors.text,
@@ -380,14 +397,14 @@ const styles = StyleSheet.create({
 
   apiError: {
     color: colors.error,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.errorSoft,
     padding: 12,
     borderRadius: 10,
     marginBottom: 8,
   },
 
   button: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.button,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
