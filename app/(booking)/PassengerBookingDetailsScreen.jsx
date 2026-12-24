@@ -18,7 +18,6 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -36,7 +35,7 @@ import {
 } from '../../components/booking/bookingUi';
 import { getPassengerBookingById } from '../../api/bookingApi';
 import { normalizeBooking } from '../../utils/passengerBooking';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import {
   describeMode,
   formatDateTime,
@@ -75,15 +74,15 @@ const STATUS_HERO = {
     icon: 'cancel',
     title: 'Booking cancelled',
     text: 'This booking is no longer active.',
-    bg: C.greySoft,
-    fg: C.grey,
+    bg: C.dangerSoft,
+    fg: C.danger,
   },
   COMPLETED: {
     icon: 'flag-checkered',
     title: 'Trip completed',
-    text: 'This trip is finished. Thanks for riding.',
-    bg: C.infoSoft,
-    fg: C.info,
+    text: 'This trip is finished.',
+    bg: C.successSoft,
+    fg: C.success,
   },
 };
 
@@ -167,8 +166,8 @@ export default function PassengerBookingDetailsScreen() {
       headerShown: true,
       title: 'Booking Details',
       headerStyle: { backgroundColor: C.background },
-      headerTintColor: C.secondary,
-      headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+      headerTintColor: C.textPrimary,
+      headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
       headerShadowVisible: false,
     });
   }, [navigation]);
@@ -213,15 +212,13 @@ export default function PassengerBookingDetailsScreen() {
 
   const background = (
     <>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
     </>
   );
 
   /* ---------- Loading ---------- */
   if (loading) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.loadingBanner}>
@@ -230,14 +227,14 @@ export default function PassengerBookingDetailsScreen() {
           </View>
           <DetailsSkeleton />
         </ScrollView>
-      </LinearGradient>
+      </View>
     );
   }
 
   /* ---------- Error / not found ---------- */
   if (error || !booking) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <View style={styles.center}>
           <View style={styles.stateIcon}>
@@ -262,7 +259,7 @@ export default function PassengerBookingDetailsScreen() {
             <Text style={styles.linkBtnText}>Back to my requests</Text>
           </Pressable>
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -275,7 +272,7 @@ export default function PassengerBookingDetailsScreen() {
       : null;
 
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
       {background}
 
       <ScrollView
@@ -308,7 +305,7 @@ export default function PassengerBookingDetailsScreen() {
         <FadeInUp index={1}>
           <View style={styles.card}>
             <View style={styles.rowBetween}>
-              <StatusBadge status={booking.status} />
+              <StatusBadge appearance="freshMobility" status={booking.status} />
               <View style={styles.inlineRow}>
                 <Icon name="calendar-clock-outline" size={14} color={C.textMuted} />
                 <Text style={[styles.muted, { marginLeft: 4 }]}>
@@ -455,7 +452,7 @@ export default function PassengerBookingDetailsScreen() {
         </FadeInUp>
       </ScrollView>
       {booking.status === 'COMPLETED' && <RateTripBar bookingId={booking.bookingId} passengerId={booking.passengerId} driverId={booking.driverId} />}
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -692,7 +689,7 @@ const styles = StyleSheet.create({
     padding: SP.md,
     marginTop: SP.xl,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.secondary },
+  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.textPrimary },
   label: {
     fontSize: 10,
     fontWeight: '800',

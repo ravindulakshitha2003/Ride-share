@@ -14,7 +14,7 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { MAX_W, R, SP, SkelBox } from '../../components/ui';
 import { useNotifications } from '../../context/notificationContext';
 import useAuth from '../../hooks/useAuth';
-import { freshMobility as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { getBookingNotificationRole } from '../../utils/bookingNotification';
 
 const FILTERS = [
@@ -23,12 +23,12 @@ const FILTERS = [
 ];
 
 const EVENT_ICONS = {
-  'booking.created': { name: 'clipboard-text-outline', color: C.warningForeground, surface: C.warningSurface },
+  'booking.created': { name: 'clipboard-text-outline', color: C.textSecondary, surface: C.secondary },
   'booking.accepted': { name: 'check-circle-outline', color: C.success, surface: C.successSurface },
   'booking.confirmed': { name: 'check-circle-outline', color: C.success, surface: C.successSurface },
   'booking.rejected': { name: 'close-circle-outline', color: C.danger, surface: C.dangerSurface },
   'booking.cancelled': { name: 'close-circle-outline', color: C.danger, surface: C.dangerSurface },
-  'booking.completed': { name: 'flag-checkered', color: C.primary, surface: C.subtleSurface },
+  'booking.completed': { name: 'flag-checkered', color: C.success, surface: C.successSurface },
   'ride.published': { name: 'car-side', color: C.primary, surface: C.subtleSurface },
   'ride.cancelled': { name: 'close-circle-outline', color: C.danger, surface: C.dangerSurface },
 };
@@ -62,6 +62,7 @@ function getSections(notifications, filter) {
   return [today, earlier].filter((section) => section.data.length > 0);
 }
 
+// Render an accessible notification action with its busy state.
 function Action({ label, icon, onPress, prominent = false, disabled = false, busy = false }) {
   return (
     <Pressable
@@ -76,9 +77,9 @@ function Action({ label, icon, onPress, prominent = false, disabled = false, bus
         disabled && styles.disabled,
       ]}
     >
-      {busy && <ActivityIndicator size="small" color={C.textPrimary} />}
-      <Text style={styles.actionLabel}>{label}</Text>
-      {icon && <Icon name={icon} size={18} color={C.textPrimary} accessible={false} />}
+      {busy && <ActivityIndicator size="small" color={prominent ? C.surface : C.primary} />}
+      <Text style={[styles.actionLabel, prominent && styles.prominentLabel]}>{label}</Text>
+      {icon && <Icon name={icon} size={18} color={prominent ? C.surface : C.primary} accessible={false} />}
     </Pressable>
   );
 }
@@ -112,7 +113,7 @@ const NotificationCard = memo(function NotificationCard({ item, userId, isToday,
               {unread && (
                 <View style={styles.unreadLabel}>
                   <View style={styles.dot} />
-                  <Text style={styles.unreadText}>Unread</Text>
+                  <Text style={styles.unreadText}>New</Text>
                 </View>
               )}
             </View>
@@ -158,6 +159,7 @@ function NotificationLoading() {
   );
 }
 
+// Display notifications and preserve their booking navigation and read actions.
 export default function NotificationScreen() {
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
@@ -317,7 +319,7 @@ const styles = StyleSheet.create({
   incoming: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: SP.md, paddingHorizontal: SP.md, paddingVertical: SP.sm, borderRadius: R.sm, borderWidth: 1, borderColor: C.border },
   incomingLabel: { flex: 1, color: C.textPrimary, fontSize: 15, fontWeight: '700' },
   sectionTitle: { marginTop: SP.lg, marginBottom: SP.md, fontSize: 18, fontWeight: '700', color: C.textPrimary },
-  card: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, gap: SP.md, padding: SP.lg, marginBottom: SP.md },
+  card: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, gap: SP.sm, padding: SP.md, marginBottom: SP.md },
   unreadCard: { borderStartWidth: 3, borderStartColor: C.primary },
   cardHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.md },
   eventIcon: { width: 40, height: 40, borderRadius: R.sm, justifyContent: 'center', alignItems: 'center' },
@@ -327,13 +329,14 @@ const styles = StyleSheet.create({
   time: { color: C.textSecondary, fontSize: 13 },
   unreadLabel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.xs },
   unreadText: { color: C.textPrimary, fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  body: { fontSize: 15, color: C.textSecondary, lineHeight: 22 },
+  body: { fontSize: 14, color: C.textSecondary, lineHeight: 20 },
   route: { gap: SP.xs, borderRadius: R.sm, padding: SP.md, backgroundColor: C.subtleSurface },
   routeText: { color: C.textPrimary, fontSize: 14, lineHeight: 20 },
   routeLabel: { fontWeight: '700' },
   action: { minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm },
-  primaryAction: { minHeight: 48, backgroundColor: C.accent },
-  actionLabel: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: C.textPrimary },
+  primaryAction: { minHeight: 48, backgroundColor: C.primary },
+  prominentLabel: { color: C.surface },
+  actionLabel: { flexShrink: 1, fontSize: 15, fontWeight: '700', color: C.primary },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.65 },
   loading: { marginTop: SP.xl },

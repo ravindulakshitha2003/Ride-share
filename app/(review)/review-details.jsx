@@ -37,7 +37,7 @@ import {
 } from '../../components/review/reviewUi';
 import { RATING_LABELS } from '../../config/reviewConfig';
 import { firstName, formatShortDate, roleIcon, roleLabel, wasEdited } from '../../utils/reviewFormat';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 // Notice shown when a review is no longer public.
 const STATUS_NOTICE = {
@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   date: { fontSize: 12, color: C.textMuted, marginLeft: 4 },
   eyebrow: { fontSize: 10, fontWeight: '800', letterSpacing: 0.8, color: C.textMuted, textTransform: 'uppercase' },
   name: { fontSize: 16, fontWeight: '800', color: C.text, marginTop: 1 },
-  ratingLabel: { fontSize: 15, fontWeight: '800', color: C.secondary, marginLeft: SP.sm },
+  ratingLabel: { fontSize: 15, fontWeight: '800', color: C.textPrimary, marginLeft: SP.sm },
 
   tile: { flex: 1, alignItems: 'center' },
   tileIcon: { width: 42, height: 42, borderRadius: R.sm, alignItems: 'center', justifyContent: 'center' },

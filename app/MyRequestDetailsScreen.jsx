@@ -8,7 +8,6 @@ import TripVerificationCard from '../components/booking/TripVerificationCard';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,7 +27,7 @@ import {
 import useCancelBooking from '../hooks/useCancelBooking';
 import { getPassengerBookingById } from '../api/bookingApi';
 import { canCancel, normalizeBooking } from '../utils/passengerBooking';
-import { colors as C } from '../theme/colors';
+import { dashboardColors as C } from '../theme/colors';
 import {
   describeMode,
   formatDateTime,
@@ -51,8 +50,8 @@ export default function MyRequestDetailsScreen() {
       headerShown: true,
       title: 'Request Details',
       headerStyle: { backgroundColor: C.background },
-      headerTintColor: C.secondary,
-      headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+      headerTintColor: C.textPrimary,
+      headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
       headerShadowVisible: false,
     });
   }, [navigation]);
@@ -97,15 +96,13 @@ export default function MyRequestDetailsScreen() {
 
   const background = (
     <>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
     </>
   );
 
   /* ---------- Loading ---------- */
   if (loading) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.loadingBanner}>
@@ -114,14 +111,14 @@ export default function MyRequestDetailsScreen() {
           </View>
           <DetailsSkeleton />
         </ScrollView>
-      </LinearGradient>
+      </View>
     );
   }
 
   /* ---------- Error / not found ---------- */
   if (error || !booking) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <View style={styles.center}>
           <View style={styles.stateIcon}>
@@ -146,7 +143,7 @@ export default function MyRequestDetailsScreen() {
             <Text style={styles.linkBtnText}>Back to my requests</Text>
           </Pressable>
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -159,7 +156,7 @@ export default function MyRequestDetailsScreen() {
 
   /* ---------- Main page ---------- */
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
       {background}
 
       <ScrollView
@@ -170,7 +167,7 @@ export default function MyRequestDetailsScreen() {
         {/* Summary */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>
-            <StatusBadge status={booking.status} />
+            <StatusBadge appearance="freshMobility" status={booking.status} />
             <View style={styles.inlineRow}>
               <Icon name="calendar-clock-outline" size={14} color={C.textMuted} />
               <Text style={[styles.muted, { marginLeft: 4 }]}>
@@ -197,7 +194,7 @@ export default function MyRequestDetailsScreen() {
             <Stat
               icon="timer-sand"
               tint={C.lightPink}
-              color={C.secondary}
+              color={C.textPrimary}
               label="Extra time"
               value={formatDuration(booking.extraDurationSeconds)}
             />
@@ -324,8 +321,8 @@ export default function MyRequestDetailsScreen() {
   />
 ) : null}
 
-      <CancelBookingModal cancel={cancel} />
-    </LinearGradient>
+      <CancelBookingModal appearance="freshMobility" cancel={cancel} />
+    </View>
   );
 }
 
@@ -506,7 +503,7 @@ const styles = StyleSheet.create({
     padding: SP.md,
     marginTop: SP.xl,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.secondary },
+  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.textPrimary },
   label: {
     fontSize: 10,
     fontWeight: '800',

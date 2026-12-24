@@ -7,10 +7,9 @@
 // =============================================================================
 
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { MAX_W, PressScale, R, SHADOW, SP, withAlpha } from '../booking/bookingUi';
 import { normalizeRole, roleIcon, roleLabel } from '../../utils/reviewFormat';
 
@@ -37,15 +36,13 @@ export function ratingTone(rating) {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Page shell: gradient background + two soft decor circles                   */
+/* Page shell: clean white background                                         */
 /* -------------------------------------------------------------------------- */
 export function PageShell({ children }) {
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={ui.flex}>
-      <View pointerEvents="none" style={[ui.glow, ui.glowA]} />
-      <View pointerEvents="none" style={[ui.glow, ui.glowB]} />
+    <View style={[ui.flex, { backgroundColor: C.surface }]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -103,7 +100,7 @@ export function StateView({ type = 'empty', icon, title, message, actionLabel, a
           color={isError ? C.danger : C.primary}
         />
       </View>
-      <Text style={[ui.stateTitle, { color: isError ? C.danger : C.secondary }]}>{title}</Text>
+      <Text style={[ui.stateTitle, { color: isError ? C.danger : C.textPrimary }]}>{title}</Text>
       {!!message && <Text style={ui.stateMessage}>{message}</Text>}
       {!!onAction && (
         <PressScale onPress={onAction} style={ui.stateButton} label={actionLabel ?? 'Try again'}>
@@ -260,7 +257,7 @@ export const ui = StyleSheet.create({
     marginRight: SP.md,
     ...SHADOW,
   },
-  title: { fontSize: 23, fontWeight: '800', color: C.secondary },
+  title: { fontSize: 23, fontWeight: '800', color: C.textPrimary },
   subtitle: { fontSize: 14, color: C.textSecondary, marginTop: 2 },
   countBadge: {
     minWidth: 34,
@@ -359,7 +356,7 @@ export const ui = StyleSheet.create({
   },
   place: { fontSize: 16, fontWeight: '800', color: C.text, marginTop: 1 },
 
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: C.secondary, marginBottom: SP.md },
+  sectionTitle: { fontSize: 16, fontWeight: '800', color: C.textPrimary, marginBottom: SP.md },
 
   card: {
     backgroundColor: C.surface,

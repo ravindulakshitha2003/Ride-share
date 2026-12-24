@@ -17,7 +17,6 @@ import {
   StyleSheet,
   Modal,
   Pressable,
-  Dimensions,
   PanResponder,
   useWindowDimensions,
 } from 'react-native';
@@ -25,12 +24,18 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  Ban, CalendarDays, Cigarette, CigaretteOff, CircleQuestionMark, Clock3,
+  Luggage, Music2, PawPrint, UsersRound, Utensils,
+} from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getDriverVehicleDetails } from '../api/vehicleApi';
-import { colors as baseColors, freshMobility as colors } from '../theme/colors';
+import { colors as baseColors, dashboardColors as colors, freshMobility } from '../theme/colors';
 import { withAlpha } from '../components/ui';
 import styles from '../theme/ride-details.styles';
+import { useAppFonts, withFont } from '../components/ride/rideDesign';
 import { useToast } from '../context/ToastContext';
 import DetailSkeleton from '../components/common/DetailSkeleton';
 import useProfile from '../hooks/useProfile';
@@ -101,37 +106,22 @@ const formatDateOfBirth = (date) => {
   });
 };
 
+// Accept the existing coordinate shapes and avoid rendering a false zero point for missing data.
 const getGeoJsonCoordinate = (point) => {
   if (!point) return null;
 
-  if (
-    Number.isFinite(Number(point.latitude)) &&
-    Number.isFinite(Number(point.longitude))
-  ) {
-    return {
-      latitude: Number(point.latitude),
-      longitude: Number(point.longitude),
-    };
-  }
-
-  if (
-    Number.isFinite(Number(point.lat)) &&
-    Number.isFinite(Number(point.lng))
-  ) {
-    return {
-      latitude: Number(point.lat),
-      longitude: Number(point.lng),
-    };
-  }
-
-  if (
-    Array.isArray(point.coordinates) &&
-    point.coordinates.length >= 2
-  ) {
-    return {
-      latitude: Number(point.coordinates[1]),
-      longitude: Number(point.coordinates[0]),
-    };
+  const candidates = [
+    [point.latitude, point.longitude],
+    [point.lat, point.lng],
+    [point.coordinates?.[1], point.coordinates?.[0]],
+  ];
+  for (const [latitude, longitude] of candidates) {
+    if (latitude == null || longitude == null || latitude === '' || longitude === '') continue;
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180) {
+      return { latitude: lat, longitude: lng };
+    }
   }
 
   return null;
@@ -227,10 +217,10 @@ const SectionTitle = ({ title, subtitle, icon, compact }) => (
 const LoadingSection = () => <DetailSkeleton />;
 
 const RULE_TONES = {
-  allowed: colors.successSurface,
-  conditional: colors.warningSurface,
-  restricted: colors.dangerSurface,
-  neutral: colors.subtleSurface,
+  allowed: colors.successForeground,
+  conditional: freshMobility.warningForeground,
+  restricted: colors.dangerForeground,
+  neutral: colors.textSecondary,
 };
 
 const RULE_OPTIONS = {
@@ -246,20 +236,21 @@ const RULE_OPTIONS = {
   large_allowed: ['Large bags allowed', 'allowed'],
 };
 
+// Translate the supplied ride rules into readable values and semantic outline icons.
 function buildRideRules(preferences, waitingMinutes) {
   const fields = [
-    ['pets', 'Pets', 'paw-outline'],
-    ['gender', 'Passenger gender', 'people-outline'],
-    ['smoking', 'Smoking', 'ban-outline'],
-    ['food', 'Food & drinks', 'restaurant-outline'],
-    ['music', 'Music', 'musical-notes-outline'],
-    ['luggage', 'Luggage', 'briefcase-outline'],
+    ['pets', 'Pets', PawPrint],
+    ['gender', 'Passenger gender', UsersRound],
+    ['smoking', 'Smoking', Cigarette],
+    ['food', 'Food & drinks', Utensils],
+    ['music', 'Music', Music2],
+    ['luggage', 'Luggage', Luggage],
   ];
 
   const rules = fields.map(([key, label, icon]) => {
     const option = Object.hasOwn(RULE_OPTIONS, preferences[key]) ? RULE_OPTIONS[preferences[key]] : null;
     const [value, tone] = option ?? ['Not specified', 'neutral'];
-    return { key, label, icon, value: key === 'music' && value === 'Allowed' ? 'Music allowed' : value, tone };
+    return { key, label, icon: key === 'smoking' && tone === 'restricted' ? CigaretteOff : icon, value: key === 'music' && value === 'Allowed' ? 'Music allowed' : value, tone };
   });
 
   const min = preferences.minAge ?? preferences.min_age;
@@ -267,24 +258,48 @@ function buildRideRules(preferences, waitingMinutes) {
   const age = min && max ? `${min}–${max} years` : min ? `Min ${min} years` : max ? `Max ${max} years` : 'No age limit specified';
   return [
     ...rules,
-    { key: 'age', label: 'Age restriction', icon: 'calendar-outline', value: age, tone: min || max ? 'restricted' : 'neutral' },
+    { key: 'age', label: 'Age restriction', icon: CalendarDays, value: age, tone: min || max ? 'restricted' : 'neutral' },
     {
-      key: 'wait', label: 'Max pickup wait', icon: 'time-outline',
+      key: 'wait', label: 'Max pickup wait', icon: Clock3,
       value: Number.isFinite(waitingMinutes) ? `${waitingMinutes} min` : 'Not specified', tone: 'neutral',
     },
   ];
 }
 
-function RuleItem({ icon, label, value, tone, singleColumn }) {
+// Pair the icon and its semantic marker with the actual ride rule.
+function RuleItem({ icon: Glyph, label, value, tone, singleColumn }) {
+  const color = RULE_TONES[tone];
+  const StatusGlyph = tone === 'conditional' ? CircleQuestionMark
+    : tone === 'restricted' && Glyph !== CigaretteOff ? Ban : null;
+
   return (
-    <View style={[localStyles.ruleItem, singleColumn && localStyles.ruleSingleColumn, { backgroundColor: RULE_TONES[tone] }]}>
-      <View style={localStyles.ruleLeft}>
-        <Ionicons name={icon} size={17} color={colors.primary} />
-        <Text style={localStyles.ruleLabel}>{label}</Text>
+    <View style={[localStyles.ruleItem, singleColumn && localStyles.ruleSingleColumn]}>
+      <View style={[localStyles.ruleIconRing, { borderColor: color }]}
+        accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      >
+        <Glyph size={17} color={color} strokeWidth={1.75} />
+        {StatusGlyph && (
+          <View style={localStyles.ruleIconStatus}>
+            <StatusGlyph size={11} color={color} strokeWidth={2} />
+          </View>
+        )}
       </View>
-      <Text style={localStyles.ruleValue}>{value}</Text>
+      <View style={localStyles.ruleCopy}>
+        <Text style={localStyles.ruleLabel}>{label}</Text>
+        <Text style={[localStyles.ruleValue, { color }]}>{value}</Text>
+      </View>
     </View>
   );
+}
+
+// Read a meeting-point name from the same payload variants used for its coordinates.
+function meetingPointName(...points) {
+  for (const point of points) {
+    const name = typeof point === 'string' ? point
+      : point?.name || point?.placeName || point?.address || point?.properties?.name;
+    if (typeof name === 'string' && name.trim()) return name.trim();
+  }
+  return 'Location name unavailable';
 }
 
 /* =====================================================
@@ -339,18 +354,28 @@ const ProfileImage = ({
    MAIN SCREEN
 ===================================================== */
 
+// Present the selected ride and keep the existing booking and details workflows available.
 export default function RideDetailsScreen() {
   const router = useRouter();
+  const fontsReady = useAppFonts();
   const { showToast } = useToast();
   const params = useLocalSearchParams();
-  const { width, fontScale } = useWindowDimensions();
-  const { bottom: bottomInset } = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sheetInsets = {
+    height: Math.min(height * 0.75, height - insets.top - 12),
+    paddingBottom: Math.max(insets.bottom, 16),
+    paddingLeft: Math.max(insets.left, 20),
+    paddingRight: Math.max(insets.right, 20),
+  };
+  const photoCloseInsets = { top: insets.top + 8, right: insets.right + 8 };
   const useSingleRuleColumn = width / fontScale < 330;
 
   const fullRouteMapRef = useRef(null);
 
   const [selectedLocation, setSelectedLocation] = useState('pickup');
   const [showMore, setShowMore] = useState(false);
+  const [showStops, setShowStops] = useState(false);
 
   const [vehicle, setVehicle] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
@@ -621,7 +646,7 @@ export default function RideDetailsScreen() {
 
   if (!ride) {
     return (
-      <View style={styles.errorScreen}>
+      <SafeAreaView style={styles.errorScreen}>
         <Ionicons
           name="alert-circle-outline"
           size={48}
@@ -642,7 +667,7 @@ export default function RideDetailsScreen() {
         >
           <Text style={styles.backButtonText}>Go back</Text>
         </TouchableOpacity>
-      </View>
+      </SafeAreaView>
     );
   }
 
@@ -656,11 +681,14 @@ export default function RideDetailsScreen() {
   const price = perSeat == null || perSeat === '' ? NaN : Number(perSeat);
   const fare = Number.isFinite(price) ? `${currency} ${price.toLocaleString()}` : 'Not available';
 
-  const availableSeats =
-    ride.available_seats ??
-    ride.availableSeats ??
-    ride.seatsFree ??
-    '—';
+  const rawSeats = ride.available_seats ?? ride.availableSeats ?? ride.seatsFree;
+  const availableSeats = rawSeats == null || rawSeats === '' ? NaN : Number(rawSeats);
+  const hasSeatCount = Number.isFinite(availableSeats);
+  const isFull = hasSeatCount && availableSeats <= 0;
+  const seatLabel = isFull ? 'No seats available'
+    : hasSeatCount ? `${availableSeats} ${availableSeats === 1 ? 'seat' : 'seats'} available` : 'Seat count unavailable';
+  const seatTone = isFull ? colors.dangerForeground
+    : hasSeatCount ? colors.successForeground : colors.textSecondary;
 
   const originName =
     ride.origin_name ||
@@ -710,6 +738,11 @@ export default function RideDetailsScreen() {
   ).toLowerCase();
   const isPendingVerification = driverVerification === 'pending';
   const driverStatusLabel = driverVerification.charAt(0).toUpperCase() + driverVerification.slice(1);
+  const verificationColor = driverVerification === 'verified' ? colors.successForeground
+    : driverVerification === 'rejected' ? colors.dangerForeground
+    : isPendingVerification ? freshMobility.warningForeground : colors.textSecondary;
+  const pickupName = meetingPointName(ride.suggested_pickup, ride.suggestedPickup, ride.searchPickup, ride.origin, ride.origin_name);
+  const dropoffName = meetingPointName(ride.suggested_dropoff, ride.suggestedDropoff, ride.searchDropoff, ride.destination, ride.destination_name);
 
   const vehicleName = [
     vehicle?.brand,
@@ -730,13 +763,11 @@ export default function RideDetailsScreen() {
      11. BOOKING NAVIGATION
   ===================================================== */
 
+  // Open the existing confirmation route after validating that this ride can be selected.
   const handleBookRide = () => {
     if (isNavigatingToBooking) return;
 
-    if (
-      Number.isFinite(Number(availableSeats)) &&
-      Number(availableSeats) <= 0
-    ) {
+    if (isFull) {
       showToast({
         type: 'warning',
         title: 'Ride Full',
@@ -792,7 +823,7 @@ export default function RideDetailsScreen() {
   return (
     <SafeAreaView
       style={styles.screen}
-      edges={['top', 'bottom']}
+      edges={['top', 'bottom', 'left', 'right']}
     >
       <StatusBar
         barStyle="dark-content"
@@ -821,637 +852,566 @@ export default function RideDetailsScreen() {
         <View style={styles.headerPlaceholder} />
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.heroCard}>
-          <View style={styles.departureRow}>
-            <View style={styles.departureIcon}>
-              <Ionicons
-                name="calendar-outline"
-                size={18}
-                color={colors.primary}
-              />
-            </View>
-
-            <View style={{ flex: 1 }}>
-              <Text style={styles.departureLabel}>
-                DEPARTURE
-              </Text>
-
-              <Text style={styles.departureText}>
-                {departureDateString}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.journeyContainer}>
-            <View style={styles.journeyStop}>
-              <View style={styles.journeyIconColumn} importantForAccessibility="no">
-                <View style={styles.journeyLine} />
-                <View style={styles.originDot} />
+      {!fontsReady ? <LoadingSection /> : (
+        <ScrollView
+          style={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <LinearGradient
+            colors={[withAlpha(colors.primary, 0.11), colors.surface, withAlpha(freshMobility.accent, 0.17)]}
+            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+            style={styles.heroCard}
+          >
+            <View style={styles.departureRow}>
+              <View style={styles.departureIcon}>
+                <Ionicons name="calendar-outline" size={19} color={colors.primaryDark} />
               </View>
-              <View style={styles.journeyTextColumn}>
-                <Text style={styles.locationLabel}>ORIGIN</Text>
-                <Text style={styles.locationName}>{originName}</Text>
-              </View>
-            </View>
-            <View style={styles.journeyStop}>
-              <View style={styles.journeyIconColumn} importantForAccessibility="no">
-                <Ionicons name="location" size={21} color={colors.accent} />
-              </View>
-              <View style={styles.journeyTextColumn}>
-                <Text style={styles.locationLabel}>DESTINATION</Text>
-                <Text style={styles.locationName}>{destinationName}</Text>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.priceHeader}>
-            <View style={styles.heroFare}>
-              <Text style={styles.priceLabel}>
-                PRICE PER SEAT
-              </Text>
-
-              <View style={styles.priceLine}>
-                <Text style={styles.price}>
-                  {fare}
-                </Text>
+              <View style={styles.sectionHeadingText}>
+                <Text style={styles.departureLabel}>Departure</Text>
+                <Text style={styles.departureText}>{departureDateString}</Text>
               </View>
             </View>
 
-            <View style={styles.seatsBadge}>
-              <Ionicons
-                name="people"
-                size={16}
-                color={colors.primary}
-              />
-
-              <Text style={styles.seatsText}>
-                {Number.isFinite(Number(availableSeats))
-                  ? `${availableSeats} ${Number(availableSeats) === 1 ? 'seat' : 'seats'}`
-                  : 'Seats unavailable'}
-              </Text>
-            </View>
-          </View>
-
-        </View>
-
-        <View style={styles.card}>
-          <SectionTitle
-            title="Pickup and drop-off"
-            subtitle="Check your suggested locations"
-            icon="location-outline"
-          />
-
-          <View style={styles.distanceRow}>
-            {[
-              { label: 'Pickup distance', meters: pickupDistance, icon: 'walk-outline' },
-              { label: 'Drop-off distance', meters: dropoffDistance, icon: 'flag-outline' },
-            ].map(({ label, meters, icon }) => (
-              <View key={label} style={styles.distanceTile}>
-                <Ionicons name={icon} size={18} color={colors.primary} />
-                <Text style={styles.distanceLabel}>{label}</Text>
-                <Text style={styles.distanceValue}>{formatDistance(meters)}</Text>
-              </View>
-            ))}
-          </View>
-          <View style={styles.locationTabs} accessibilityRole="tablist">
-            <TouchableOpacity
-              style={[
-                styles.locationTab,
-                selectedLocation === 'pickup' &&
-                  styles.activeLocationTab,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: selectedLocation === 'pickup' }}
-              onPress={() => setSelectedLocation('pickup')}
-            >
-              <Ionicons
-                name="location"
-                size={17}
-                color={
-                  selectedLocation === 'pickup'
-                    ? colors.surface
-                    : colors.primary
-                }
-              />
-
-              <Text
-                style={[
-                  styles.locationTabText,
-                  selectedLocation === 'pickup' &&
-                    styles.activeLocationTabText,
-                ]}
-              >
-                Pickup
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.locationTab,
-                selectedLocation === 'dropoff' &&
-                  styles.activeLocationTab,
-              ]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: selectedLocation === 'dropoff' }}
-              onPress={() => setSelectedLocation('dropoff')}
-            >
-              <Ionicons
-                name="flag"
-                size={17}
-                color={
-                  selectedLocation === 'dropoff'
-                    ? colors.surface
-                    : colors.primary
-                }
-              />
-
-              <Text
-                style={[
-                  styles.locationTabText,
-                  selectedLocation === 'dropoff' &&
-                    styles.activeLocationTabText,
-                ]}
-              >
-                Drop-off
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.mapContainer}>
-            {activeCoordinate ? (
-              <MapView
-                key={selectedLocation}
-                style={styles.map}
-                userInterfaceStyle="light"
-                initialRegion={{
-                  ...activeCoordinate,
-                  latitudeDelta: 0.025,
-                  longitudeDelta: 0.025,
-                }}
-              >
-                <Marker
-                  coordinate={activeCoordinate}
-                  title={
-                    selectedLocation === 'pickup'
-                      ? 'Pickup location'
-                      : 'Drop-off location'
-                  }
-                  pinColor={
-                    selectedLocation === 'pickup'
-                      ? colors.primary
-                      : colors.accent
-                  }
-                />
-              </MapView>
-            ) : (
-              <View style={styles.mapFallback}>
-                <Ionicons
-                  name="location-outline"
-                  size={35}
-                  color={colors.primary}
-                />
-
-                <Text style={styles.fallbackText}>
-                  Map location is unavailable.
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <SectionTitle title="Driver and vehicle" icon="car-sport-outline" />
-          <Text style={styles.subsectionTitle} accessibilityRole="header">Driver</Text>
-
-          {peopleLoading ? (
-            <LoadingSection />
-          ) : (
-            <>
-              <View style={localStyles.profileRow}>
-                <ProfileImage
-                  uri={driverPhoto}
-                  size={64}
-                  onPress={() => setShowDriverPhoto(true)}
-                />
-
-                <View style={localStyles.profileText}>
-                  <Text style={styles.driverName}>
-                    {driverName}
-                  </Text>
-
-                  <View style={[
-                    styles.verificationBadge,
-                    isPendingVerification && styles.pendingBadge,
-                    driverVerification === 'rejected' && styles.rejectedBadge,
-                  ]}>
-                    <Ionicons
-                      name={
-                        driverVerification === 'verified'
-                          ? 'checkmark-circle'
-                          : isPendingVerification ? 'time-outline' : 'information-circle-outline'
-                      }
-                      size={14}
-                      color={isPendingVerification ? colors.warningForeground : colors.textPrimary}
-                    />
-
-                    <Text style={[styles.driverStatus, isPendingVerification && styles.pendingStatus]}>
-                      {driverStatusLabel}
-                    </Text>
-                  </View>
+            <View style={styles.journeyContainer}>
+              <View style={styles.journeyStop}>
+                <View style={styles.journeyIconColumn} importantForAccessibility="no-hide-descendants">
+                  <View style={styles.journeyLine} />
+                  <View style={styles.originDot} />
+                </View>
+                <View style={styles.journeyTextColumn}>
+                  <Text style={styles.locationLabel}>Origin</Text>
+                  <Text style={styles.locationName}>{originName}</Text>
                 </View>
               </View>
+              <View style={styles.journeyStop}>
+                <View style={styles.journeyIconColumn} importantForAccessibility="no-hide-descendants">
+                  <Ionicons name="location" size={20} color={freshMobility.warningForeground} />
+                </View>
+                <View style={styles.journeyTextColumn}>
+                  <Text style={styles.locationLabel}>Destination</Text>
+                  <Text style={styles.locationName}>{destinationName}</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.priceHeader}>
+              <View style={styles.heroFare}>
+                <Text style={styles.priceLabel}>Per seat</Text>
+                <Text style={styles.price}>{fare}</Text>
+              </View>
+              <View style={[styles.seatsBadge, { backgroundColor: withAlpha(seatTone, 0.10) }]}>
+                <Ionicons name={isFull ? 'close-circle-outline' : 'people-outline'} size={17} color={seatTone} />
+                <Text style={[styles.seatsText, { color: seatTone }]}>{seatLabel}</Text>
+              </View>
+            </View>
+          </LinearGradient>
+
+          <View style={styles.card}>
+            <SectionTitle
+              title="Pickup and drop-off"
+              icon="location-outline"
+            />
+
+            <View style={styles.distanceRow}>
+              {[
+                { label: 'Pickup', name: pickupName, meters: pickupDistance, color: colors.primaryDark },
+                { label: 'Drop-off', name: dropoffName, meters: dropoffDistance, color: freshMobility.warningForeground },
+              ].map(({ label, name, meters, color }) => (
+                <View key={label} style={[styles.distanceTile, { backgroundColor: withAlpha(color, 0.07) }]}>
+                  <Text style={[styles.distanceLabel, { color }]}>{label}</Text>
+                  <Text style={styles.distanceValue}>{name}</Text>
+                  <Text style={styles.mapCaption}>Walking distance ? {formatDistance(meters)}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={styles.locationTabs} accessibilityRole="tablist">
+              <TouchableOpacity
+                style={[
+                  styles.locationTab,
+                  selectedLocation === 'pickup' &&
+                    styles.activeLocationTab,
+                ]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: selectedLocation === 'pickup' }}
+                onPress={() => setSelectedLocation('pickup')}
+              >
+                <Ionicons
+                  name="location"
+                  size={17}
+                  color={
+                    selectedLocation === 'pickup'
+                      ? colors.surface
+                      : colors.primary
+                  }
+                />
+
+                <Text
+                  style={[
+                    styles.locationTabText,
+                    selectedLocation === 'pickup' &&
+                      styles.activeLocationTabText,
+                  ]}
+                >
+                  Pickup
+                </Text>
+              </TouchableOpacity>
 
               <TouchableOpacity
-                style={localStyles.detailsButton}
-                onPress={handleOpenDriverDetails}
-                accessibilityRole="button"
-                activeOpacity={0.8}
+                style={[
+                  styles.locationTab,
+                  selectedLocation === 'dropoff' &&
+                    styles.activeLocationTab,
+                ]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: selectedLocation === 'dropoff' }}
+                onPress={() => setSelectedLocation('dropoff')}
               >
-                <Text style={localStyles.detailsButtonText}>
-                  View profile
-                </Text>
-
                 <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.primary}
+                  name="flag"
+                  size={17}
+                  color={
+                    selectedLocation === 'dropoff'
+                      ? colors.surface
+                      : colors.primary
+                  }
                 />
+
+                <Text
+                  style={[
+                    styles.locationTabText,
+                    selectedLocation === 'dropoff' &&
+                      styles.activeLocationTabText,
+                  ]}
+                >
+                  Drop-off
+                </Text>
               </TouchableOpacity>
-            </>
-          )}
+            </View>
 
-          {peopleError ? (
-            <Text style={localStyles.errorText}>
-              {peopleError}
-            </Text>
-          ) : null}
-          <View style={styles.subsectionDivider} />
-          <Text style={styles.subsectionTitle} accessibilityRole="header">Vehicle</Text>
-
-          {detailsLoading ? (
-            <LoadingSection />
-          ) : vehicle ? (
-            <>
-              {vehicle.vehiclePhotoUrl ? (
-                <Image
-                  source={{ uri: vehicle.vehiclePhotoUrl }}
-                  style={styles.vehicleImage}
-                  resizeMode="cover"
-                />
+            <View style={styles.mapContainer}>
+              {activeCoordinate ? (
+                <MapView
+                  key={selectedLocation}
+                  style={styles.map}
+                  userInterfaceStyle="light"
+                  initialRegion={{
+                    ...activeCoordinate,
+                    latitudeDelta: 0.025,
+                    longitudeDelta: 0.025,
+                  }}
+                >
+                  <Marker
+                    coordinate={activeCoordinate}
+                    title={
+                      selectedLocation === 'pickup'
+                        ? 'Pickup location'
+                        : 'Drop-off location'
+                    }
+                    pinColor={selectedLocation === 'pickup' ? colors.primary : freshMobility.accent}
+                  />
+                </MapView>
               ) : (
-                <View style={styles.vehicleImageFallback}>
+                <View style={styles.mapFallback}>
                   <Ionicons
-                    name="car-sport-outline"
-                    size={48}
+                    name="location-outline"
+                    size={35}
                     color={colors.primary}
                   />
 
                   <Text style={styles.fallbackText}>
-                    Vehicle photo unavailable
+                    Map location is unavailable.
                   </Text>
                 </View>
               )}
-
-              <Text style={styles.vehicleName}>
-                {vehicleName}
-              </Text>
-
-              <View style={styles.vehicleTypeBadge}>
-                <Ionicons
-                  name="car-outline"
-                  size={15}
-                  color={colors.primary}
-                />
-
-                <Text style={styles.vehicleTypeText}>
-                  {vehicle.vehicleType || 'Vehicle'}
-                </Text>
-              </View>
-
-              <View style={styles.vehicleQuickInfo}>
-                <View style={styles.quickInfoItem}>
-                  <Ionicons
-                    name="people-outline"
-                    size={17}
-                    color={colors.primary}
-                  />
-
-                  <Text style={styles.quickInfoText}>
-                    {vehicle.passengerSeats == null ? 'Capacity not specified' : `${vehicle.passengerSeats} seats`}
-                  </Text>
-                </View>
-
-                <View style={styles.quickInfoItem}>
-                  <Ionicons
-                    name="snow-outline"
-                    size={17}
-                    color={colors.primary}
-                  />
-
-                  <Text style={styles.quickInfoText}>
-                    {airConditioning}
-                  </Text>
-                </View>
-              </View>
-            </>
-          ) : (
-            <Text style={styles.fallbackText} accessibilityLiveRegion="polite">
-              {detailsError || 'Vehicle information is not available.'}
-            </Text>
-          )}
-
-          {vehicle && detailsError ? (
-            <View style={styles.errorNotice} accessibilityLiveRegion="polite">
-              <Ionicons name="alert-circle-outline" size={19} color={colors.danger} />
-              <Text style={styles.errorNoticeText}>{detailsError}</Text>
             </View>
-          ) : null}
-        </View>
-
-        <View style={styles.card}>
-          <SectionTitle
-            title="Ride rules & preferences"
-            subtitle="Driver guidelines for passengers"
-            icon="shield-checkmark-outline"
-          />
-
-          <View style={localStyles.rulesGrid}>
-            {rules.map(({ key, ...rule }) => (
-              <RuleItem key={key} {...rule} singleColumn={useSingleRuleColumn} />
-            ))}
           </View>
-        </View>
 
-        <View style={[styles.card, intermediateStops.length === 0 && styles.directBanner]}>
-          <SectionTitle
-            title={intermediateStops.length ? 'Intermediate stops' : 'Direct ride'}
-            subtitle={intermediateStops.length
-              ? `${intermediateStops.length} planned stop${intermediateStops.length === 1 ? '' : 's'}`
-              : undefined}
-            icon={intermediateStops.length ? 'location-outline' : 'checkmark-circle-outline'}
-            compact={intermediateStops.length === 0}
-          />
+          <View style={styles.card}>
+            <SectionTitle title="Driver and vehicle" icon="car-sport-outline" />
 
-          {intermediateStops.length > 0 && (
-            <View style={localStyles.stopsList}>
-              {intermediateStops.map((stop, index) => {
-                const stopLocation =
-                  stop.location || 'Stop location';
+            {peopleLoading ? (
+              <LoadingSection />
+            ) : (
+              <>
+                <View style={localStyles.profileRow}>
+                  <ProfileImage
+                    uri={driverPhoto}
+                    size={48}
+                    onPress={() => setShowDriverPhoto(true)}
+                  />
 
-                const stopReason = stop.reason || null;
+                  <View style={localStyles.profileText}>
+                    <Text style={styles.driverName}>
+                      {driverName}
+                    </Text>
 
-                const arrival =
-                  stop.arrivalTime || stop.arrival_time;
+                    <View style={[styles.verificationBadge, { backgroundColor: withAlpha(verificationColor, 0.10) }]}>
+                      <Ionicons
+                        name={driverVerification === 'verified' ? 'checkmark-circle-outline'
+                          : isPendingVerification ? 'time-outline' : 'information-circle-outline'}
+                        size={14}
+                        color={verificationColor}
+                      />
+                      <Text style={[styles.driverStatus, { color: verificationColor }]}>{driverStatusLabel}</Text>
+                    </View>
+                  </View>
+                </View>
 
-                const duration =
-                  stop.durationMinutes ?? stop.duration_minutes;
+                <TouchableOpacity
+                  style={localStyles.detailsButton}
+                  onPress={handleOpenDriverDetails}
+                  accessibilityRole="button"
+                  activeOpacity={0.8}
+                >
+                  <Text style={localStyles.detailsButtonText}>
+                    View profile
+                  </Text>
 
-                const flexible =
-                  stop.flexibleTime ?? stop.flexible_time;
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={colors.primary}
+                  />
+                </TouchableOpacity>
+              </>
+            )}
 
-                return (
-                  <View
-                    key={
-                      stop.stopId ||
-                      stop.id ||
-                      `stop-${index}`
-                    }
-                    style={localStyles.stopCard}
-                  >
-                    <View style={localStyles.stopRail}>
-                      {index < intermediateStops.length - 1 && <View style={localStyles.stopConnector} />}
-                      <View style={localStyles.stopBadge}>
-                        <Text style={localStyles.stopBadgeText}>{index + 1}</Text>
+            {peopleError ? (
+              <Text style={localStyles.errorText}>
+                {peopleError}
+              </Text>
+            ) : null}
+            <View style={styles.subsectionDivider} />
+            <Text style={styles.subsectionTitle} accessibilityRole="header">Vehicle</Text>
+
+            {detailsLoading ? (
+              <LoadingSection />
+            ) : vehicle ? (
+              <>
+                <View style={styles.vehicleSummary}>
+                  {vehicle.vehiclePhotoUrl ? (
+                    <Image source={{ uri: vehicle.vehiclePhotoUrl }} style={styles.vehicleThumbnail} resizeMode="cover" />
+                  ) : (
+                    <View style={styles.vehicleThumbnailPlaceholder} accessibilityLabel="Vehicle photo unavailable" accessible>
+                      <Ionicons name="car-sport-outline" size={24} color={colors.primary} />
+                    </View>
+                  )}
+                  <View style={styles.sectionHeadingText}>
+                    <Text style={styles.vehicleName}>{vehicleName}</Text>
+                    <Text style={styles.vehicleTypeText}>{vehicle.vehicleType || 'Vehicle'}</Text>
+                    <View style={styles.vehicleQuickInfo}>
+                      <Text style={styles.quickInfoText}>
+                        {vehicle.passengerSeats == null ? 'Capacity not specified' : `${vehicle.passengerSeats} seats`}
+                      </Text>
+                      <Text style={[styles.quickInfoText, vehicle.airConditioning === true && { color: colors.successForeground }]}>
+                        {airConditioning}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <Text style={styles.fallbackText} accessibilityLiveRegion="polite">
+                {detailsError || 'Vehicle information is not available.'}
+              </Text>
+            )}
+
+            {vehicle && detailsError ? (
+              <View style={styles.errorNotice} accessibilityLiveRegion="polite">
+                <Ionicons name="alert-circle-outline" size={19} color={colors.danger} />
+                <Text style={styles.errorNoticeText}>{detailsError}</Text>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.card}>
+            <SectionTitle
+              title="Ride preferences"
+              icon="shield-checkmark-outline"
+            />
+
+            <View style={localStyles.rulesGrid}>
+              {rules.map(({ key, ...rule }) => (
+                <RuleItem key={key} {...rule} singleColumn={useSingleRuleColumn} />
+              ))}
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            {intermediateStops.length ? (
+              <TouchableOpacity
+                style={styles.disclosure}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: showStops }}
+                onPress={() => setShowStops((open) => !open)}
+              >
+                <View style={styles.sectionHeadingText}>
+                  <Text style={styles.sectionTitle}>Intermediate stops</Text>
+                  <Text style={styles.sectionSubtitle}>
+                    {intermediateStops.length} planned {intermediateStops.length === 1 ? 'stop' : 'stops'}
+                  </Text>
+                </View>
+                <Ionicons name={showStops ? 'chevron-up' : 'chevron-down'} size={22} color={colors.primary} />
+              </TouchableOpacity>
+            ) : (
+              <SectionTitle title="Direct ride" icon="checkmark-circle-outline" compact />
+            )}
+
+            {showStops && intermediateStops.length > 0 && (
+              <View style={localStyles.stopsList}>
+                {intermediateStops.map((stop, index) => {
+                  const stopLocation =
+                    stop.location || 'Stop location';
+
+                  const stopReason = stop.reason || null;
+
+                  const arrival =
+                    stop.arrivalTime || stop.arrival_time;
+
+                  const duration =
+                    stop.durationMinutes ?? stop.duration_minutes;
+
+                  const flexible =
+                    stop.flexibleTime ?? stop.flexible_time;
+
+                  return (
+                    <View
+                      key={
+                        stop.stopId ||
+                        stop.id ||
+                        `stop-${index}`
+                      }
+                      style={localStyles.stopCard}
+                    >
+                      <View style={localStyles.stopRail}>
+                        {index < intermediateStops.length - 1 && <View style={localStyles.stopConnector} />}
+                        <View style={localStyles.stopBadge}>
+                          <Text style={localStyles.stopBadgeText}>{index + 1}</Text>
+                        </View>
+                      </View>
+                      <View style={localStyles.stopContent}>
+                        <Text style={localStyles.stopLocation}>{stopLocation}</Text>
+                        {stopReason ? (
+                          <Text style={localStyles.stopReason}>{stopReason}</Text>
+                        ) : null}
+                        {(arrival || duration != null || flexible) && (
+                          <View style={localStyles.stopMetaRow}>
+                            {arrival ? (
+                              <View style={localStyles.stopMetaItem}>
+                                <Ionicons name="time-outline" size={14} color={colors.primary} />
+                                <Text style={localStyles.stopMetaText}>Arr: {arrival}</Text>
+                              </View>
+                            ) : null}
+                            {duration != null && duration !== '' && (
+                              <View style={localStyles.stopMetaItem}>
+                                <Ionicons name="hourglass-outline" size={14} color={colors.primary} />
+                                <Text style={localStyles.stopMetaText}>{duration} min</Text>
+                              </View>
+                            )}
+                            {flexible ? (
+                              <View style={localStyles.flexibleBadge}>
+                                <Ionicons name="swap-horizontal-outline" size={12} color={colors.success} />
+                                <Text style={localStyles.flexibleText}>Flexible time</Text>
+                              </View>
+                            ) : null}
+                          </View>
+                        )}
+                        {stop.description ? (
+                          <Text style={localStyles.stopDescription}>{stop.description}</Text>
+                        ) : null}
                       </View>
                     </View>
-                    <View style={localStyles.stopContent}>
-                      <Text style={localStyles.stopLocation}>{stopLocation}</Text>
-                      {stopReason ? (
-                        <Text style={localStyles.stopReason}>{stopReason}</Text>
-                      ) : null}
-                      {(arrival || duration != null || flexible) && (
-                        <View style={localStyles.stopMetaRow}>
-                          {arrival ? (
-                            <View style={localStyles.stopMetaItem}>
-                              <Ionicons name="time-outline" size={14} color={colors.primary} />
-                              <Text style={localStyles.stopMetaText}>Arr: {arrival}</Text>
-                            </View>
-                          ) : null}
-                          {duration != null && duration !== '' && (
-                            <View style={localStyles.stopMetaItem}>
-                              <Ionicons name="hourglass-outline" size={14} color={colors.primary} />
-                              <Text style={localStyles.stopMetaText}>{duration} min</Text>
-                            </View>
-                          )}
-                          {flexible ? (
-                            <View style={localStyles.flexibleBadge}>
-                              <Ionicons name="swap-horizontal-outline" size={12} color={colors.success} />
-                              <Text style={localStyles.flexibleText}>Flexible time</Text>
-                            </View>
-                          ) : null}
-                        </View>
-                      )}
-                      {stop.description ? (
-                        <Text style={localStyles.stopDescription}>{stop.description}</Text>
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={styles.expandButton}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showMore }}
-          onPress={() => setShowMore((prev) => !prev)}
-        >
-          <View style={styles.expandButtonLeft}>
-            <View style={styles.expandIcon}>
-              <Ionicons
-                name="information-circle-outline"
-                size={21}
-                color={colors.primary}
-              />
-            </View>
-
-            <View style={styles.sectionHeadingText}>
-              <Text style={styles.expandTitle}>
-                {showMore ? 'Show less' : 'More details'}
-              </Text>
-
-              <Text style={styles.expandSubtitle}>
-                {showMore
-                  ? 'Hide additional information'
-                  : 'Journey estimates, route map and booked passengers'}
-              </Text>
-            </View>
+                  );
+                })}
+              </View>
+            )}
           </View>
 
-          <Ionicons
-            name={showMore ? 'chevron-up' : 'chevron-down'}
-            size={22}
-            color={colors.primary}
-          />
-        </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.expandButton}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showMore }}
+            onPress={() => setShowMore((prev) => !prev)}
+          >
+            <View style={styles.expandButtonLeft}>
+              <View style={styles.expandIcon}>
+                <Ionicons
+                  name="information-circle-outline"
+                  size={21}
+                  color={colors.primary}
+                />
+              </View>
 
-        {showMore && (
-          <View>
-            {/* JOURNEY STATS */}
-            <View style={styles.card}>
-              <SectionTitle
-                title="Journey information"
-                subtitle="Your ride distance and full-route estimates"
-                icon="analytics-outline"
-              />
+              <View style={styles.sectionHeadingText}>
+                <Text style={styles.expandTitle}>
+                  {showMore ? 'Show less' : 'More ride details'}
+                </Text>
 
-              <DetailRow
-                icon="map-outline"
-                label="Full route distance"
-                value={formatDistance(fullRouteDistance)}
-              />
-
-              <DetailRow
-                icon="time-outline"
-                label="Full route duration estimate"
-                value={formatDuration(fullRouteDuration)}
-              />
-
-              <DetailRow
-                icon="navigate-outline"
-                label="Your ride distance"
-                value={formatDistance(yourRideDistance)}
-              />
-
-
+                <Text style={styles.expandSubtitle}>
+                  Journey estimates, route map and booked passengers
+                </Text>
+              </View>
             </View>
 
-            {/* FULL DRIVER ROUTE MAP */}
-            <View style={styles.card}>
-              <SectionTitle
-                title="Route map"
-                subtitle={routeMapSubtitle}
-                icon="map-outline"
-              />
+            <Ionicons
+              name={showMore ? 'chevron-up' : 'chevron-down'}
+              size={22}
+              color={colors.primary}
+            />
+          </TouchableOpacity>
 
-              <View style={styles.mapContainer}>
-                {fullRouteCoordinates.length >= 2 ? (
-                  <MapView
-                    ref={fullRouteMapRef}
-                    style={styles.map}
-                    userInterfaceStyle="light"
-                    initialRegion={{
-                      ...fullRouteCoordinates[0],
-                      latitudeDelta: 1,
-                      longitudeDelta: 1,
-                    }}
-                  >
-                    <Polyline
-                      coordinates={fullRouteCoordinates}
-                      strokeColor={colors.primary}
-                      strokeWidth={5}
-                    />
+          {showMore && (
+            <View>
+              {/* JOURNEY STATS */}
+              <View style={styles.card}>
+                <SectionTitle
+                  title="Journey information"
+                  subtitle="Your ride distance and full-route estimates"
+                  icon="analytics-outline"
+                />
 
-                    <Marker
-                      coordinate={fullRouteCoordinates[0]}
-                      title="Start of displayed route"
-                      pinColor={colors.success}
-                    />
+                <DetailRow
+                  icon="map-outline"
+                  label="Full route distance"
+                  value={formatDistance(fullRouteDistance)}
+                />
 
-                    <Marker
-                      coordinate={
-                        fullRouteCoordinates[
-                          fullRouteCoordinates.length - 1
-                        ]
-                      }
-                      title="Destination"
-                      pinColor={colors.primary}
-                    />
-                  </MapView>
+                <DetailRow
+                  icon="time-outline"
+                  label="Full route duration estimate"
+                  value={formatDuration(fullRouteDuration)}
+                />
+
+                <DetailRow
+                  icon="navigate-outline"
+                  label="Your ride distance"
+                  value={formatDistance(yourRideDistance)}
+                />
+
+
+              </View>
+
+              {/* FULL DRIVER ROUTE MAP */}
+              <View style={styles.card}>
+                <SectionTitle
+                  title="Route map"
+                  subtitle={routeMapSubtitle}
+                  icon="map-outline"
+                />
+
+                <View style={styles.mapContainer}>
+                  {fullRouteCoordinates.length >= 2 ? (
+                    <MapView
+                      ref={fullRouteMapRef}
+                      style={styles.map}
+                      userInterfaceStyle="light"
+                      initialRegion={{
+                        ...fullRouteCoordinates[0],
+                        latitudeDelta: 1,
+                        longitudeDelta: 1,
+                      }}
+                    >
+                      <Polyline
+                        coordinates={fullRouteCoordinates}
+                        strokeColor={colors.primary}
+                        strokeWidth={5}
+                      />
+
+                      <Marker
+                        coordinate={fullRouteCoordinates[0]}
+                        title="Start of displayed route"
+                        pinColor={colors.success}
+                      />
+
+                      <Marker
+                        coordinate={
+                          fullRouteCoordinates[
+                            fullRouteCoordinates.length - 1
+                          ]
+                        }
+                        title="Destination"
+                        pinColor={colors.primary}
+                      />
+                    </MapView>
+                  ) : (
+                    <View style={styles.mapFallback}>
+                      <Ionicons
+                        name="map-outline"
+                        size={35}
+                        color={colors.primary}
+                      />
+
+                      <Text style={styles.fallbackText}>
+                        Route geometry is unavailable.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </View>
+              <View style={styles.card}>
+                <SectionTitle
+                  title="Booked passengers"
+                  subtitle={`${bookedPassengers.length} booked ${bookedPassengers.length === 1 ? 'passenger' : 'passengers'}`}
+                  icon="people-outline"
+                />
+
+                {peopleLoading ? (
+                  <ActivityIndicator
+                    color={colors.primary}
+                    size="large"
+                    style={localStyles.passengerLoading}
+                  />
+                ) : peopleError ? (
+                  <Text style={localStyles.errorText}>
+                    {peopleError}
+                  </Text>
+                ) : bookedPassengers.length === 0 ? (
+                  <Text style={localStyles.emptyPassengerText}>
+                    No confirmed passengers have booked this ride yet.
+                  </Text>
                 ) : (
-                  <View style={styles.mapFallback}>
-                    <Ionicons
-                      name="map-outline"
-                      size={35}
-                      color={colors.primary}
-                    />
+                  bookedPassengers.map((passenger, index) => (
+                    <TouchableOpacity
+                      key={
+                        passenger._id ||
+                        passenger.id ||
+                        index
+                      }
+                      style={localStyles.passengerRow}
+                      activeOpacity={0.8}
+                      onPress={() => setSelectedPassenger(passenger)}
+                    >
+                      <ProfileImage
+                        uri={passenger.profilePhotoUrl}
+                        size={48}
+                        placeholderSize={21}
+                      />
 
-                    <Text style={styles.fallbackText}>
-                      Route geometry is unavailable.
-                    </Text>
-                  </View>
+                      <View style={localStyles.passengerNameContainer}>
+                        <Text style={localStyles.passengerName}>
+                          {passenger.name || 'Passenger'}
+                        </Text>
+
+                        <Text style={localStyles.passengerHint}>
+                          View passenger details
+                        </Text>
+                      </View>
+
+                      <Ionicons
+                        name="chevron-forward"
+                        size={20}
+                        color={colors.textSecondary}
+                      />
+                    </TouchableOpacity>
+                  ))
                 )}
               </View>
             </View>
-            <View style={styles.card}>
-              <SectionTitle
-                title="Booked passengers"
-                subtitle={`${bookedPassengers.length} booked ${bookedPassengers.length === 1 ? 'passenger' : 'passengers'}`}
-                icon="people-outline"
-              />
-
-              {peopleLoading ? (
-                <ActivityIndicator
-                  color={colors.primary}
-                  size="large"
-                  style={localStyles.passengerLoading}
-                />
-              ) : peopleError ? (
-                <Text style={localStyles.errorText}>
-                  {peopleError}
-                </Text>
-              ) : bookedPassengers.length === 0 ? (
-                <Text style={localStyles.emptyPassengerText}>
-                  No confirmed passengers have booked this ride yet.
-                </Text>
-              ) : (
-                bookedPassengers.map((passenger, index) => (
-                  <TouchableOpacity
-                    key={
-                      passenger._id ||
-                      passenger.id ||
-                      index
-                    }
-                    style={localStyles.passengerRow}
-                    activeOpacity={0.8}
-                    onPress={() => setSelectedPassenger(passenger)}
-                  >
-                    <ProfileImage
-                      uri={passenger.profilePhotoUrl}
-                      size={48}
-                      placeholderSize={21}
-                    />
-
-                    <View style={localStyles.passengerNameContainer}>
-                      <Text style={localStyles.passengerName}>
-                        {passenger.name || 'Passenger'}
-                      </Text>
-
-                      <Text style={localStyles.passengerHint}>
-                        View passenger details
-                      </Text>
-                    </View>
-
-                    <Ionicons
-                      name="chevron-forward"
-                      size={20}
-                      color={colors.textSecondary}
-                    />
-                  </TouchableOpacity>
-                ))
-              )}
-            </View>
-          </View>
-        )}
-      </ScrollView>
+          )}
+        </ScrollView>
+      )}
 
       {/* =============================================
           DRIVER DETAILS BOTTOM SHEET
@@ -1470,7 +1430,7 @@ export default function RideDetailsScreen() {
             onPress={() => setShowDriverDetails(false)}
           />
 
-          <View style={[localStyles.detailsSheet, { paddingBottom: Math.max(bottomInset, 16) }]} accessibilityViewIsModal>
+          <View style={[localStyles.detailsSheet, sheetInsets]} accessibilityViewIsModal>
             <View style={localStyles.sheetHandleArea} {...sheetDrag.panHandlers}>
               <View style={localStyles.sheetHandle} />
             </View>
@@ -1579,7 +1539,7 @@ export default function RideDetailsScreen() {
             onPress={() => setSelectedPassenger(null)}
           />
 
-          <View style={[localStyles.detailsSheet, { paddingBottom: Math.max(bottomInset, 16) }]} accessibilityViewIsModal>
+          <View style={[localStyles.detailsSheet, sheetInsets]} accessibilityViewIsModal>
             <View style={localStyles.sheetHandleArea} {...sheetDrag.panHandlers}>
               <View style={localStyles.sheetHandle} />
             </View>
@@ -1665,7 +1625,9 @@ export default function RideDetailsScreen() {
       >
         <View style={localStyles.photoOverlay}>
           <TouchableOpacity
-            style={localStyles.photoClose}
+            style={[localStyles.photoClose, photoCloseInsets]}
+            accessibilityRole="button"
+            accessibilityLabel="Close driver photo"
             onPress={() => setShowDriverPhoto(false)}
           >
             <Ionicons
@@ -1698,7 +1660,9 @@ export default function RideDetailsScreen() {
       >
         <View style={localStyles.photoOverlay}>
           <TouchableOpacity
-            style={localStyles.photoClose}
+            style={[localStyles.photoClose, photoCloseInsets]}
+            accessibilityRole="button"
+            accessibilityLabel="Close passenger photo"
             onPress={() => setShowPassengerPhoto(false)}
           >
             <Ionicons
@@ -1722,66 +1686,32 @@ export default function RideDetailsScreen() {
           BOOKING BUTTON
       ============================================= */}
 
-      <View style={styles.bookingContainer}>
-        <View style={styles.bookingPrice}>
-          <Text style={styles.bookingPriceLabel}>
-            PRICE PER SEAT
-          </Text>
+      {fontsReady && (
+        <View style={styles.bookingContainer}>
+          <View style={styles.bookingPrice}>
+            <Text style={styles.bookingPriceLabel}>Fare per seat</Text>
+            <Text style={styles.bookingPriceValue}>{fare}</Text>
+          </View>
 
-          <Text style={styles.bookingPriceValue}>
-            {fare}
-          </Text>
+          <TouchableOpacity
+            style={[styles.bookButton, (isFull || isNavigatingToBooking) && styles.disabledBookButton]}
+            accessibilityRole="button"
+            accessibilityState={{ busy: isNavigatingToBooking, disabled: isFull || isNavigatingToBooking }}
+            onPress={handleBookRide}
+            activeOpacity={0.85}
+            disabled={isFull || isNavigatingToBooking}
+          >
+            {isNavigatingToBooking && <ActivityIndicator size="small" color={colors.textSecondary} />}
+            <Text style={[styles.bookButtonText, (isFull || isNavigatingToBooking) && styles.disabledBookButtonText]}>
+              {isNavigatingToBooking ? 'Opening booking...' : isFull ? 'No seats available' : 'Continue to booking'}
+            </Text>
+            {!isFull && !isNavigatingToBooking && (
+              <Ionicons name="arrow-forward" size={19} color={colors.surface} />
+            )}
+          </TouchableOpacity>
         </View>
+      )}
 
-        <TouchableOpacity
-          style={[
-            styles.bookButton,
-            (
-              (
-                Number.isFinite(Number(availableSeats)) &&
-                Number(availableSeats) <= 0
-              ) || isNavigatingToBooking
-            ) && styles.disabledBookButton,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ busy: isNavigatingToBooking }}
-          onPress={handleBookRide}
-          activeOpacity={0.85}
-          disabled={
-            (
-              Number.isFinite(Number(availableSeats)) &&
-              Number(availableSeats) <= 0
-            ) || isNavigatingToBooking
-          }
-        >
-          {isNavigatingToBooking ? (
-            <ActivityIndicator
-              size="small"
-              color={colors.textPrimary}
-              style={{ marginRight: 8 }}
-            />
-          ) : null}
-
-          <Text style={styles.bookButtonText}>
-            {isNavigatingToBooking
-              ? 'Opening Booking...'
-              : (
-                  Number.isFinite(Number(availableSeats)) &&
-                  Number(availableSeats) <= 0
-                )
-                ? 'No Seats'
-                : 'Book This Ride'}
-          </Text>
-
-          {!isNavigatingToBooking ? (
-            <Ionicons
-              name="arrow-forward"
-              size={19}
-              color={colors.textPrimary}
-            />
-          ) : null}
-        </TouchableOpacity>
-      </View>
     </SafeAreaView>
   );
 }
@@ -1790,7 +1720,7 @@ export default function RideDetailsScreen() {
    LOCAL STYLES
 ===================================================== */
 
-const localStyles = StyleSheet.create({
+const localStyles = StyleSheet.create(withFont({
   /* STOPS */
 
   stopsList: {
@@ -1889,32 +1819,24 @@ const localStyles = StyleSheet.create({
   },
 
   ruleItem: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    minWidth: 0,
-    padding: 12,
-    borderRadius: 12,
-    gap: 4,
+    flexDirection: 'row', alignItems: 'center', flexBasis: '47%',
+    flexGrow: 1, minWidth: 0, padding: 8, gap: 8,
   },
   ruleSingleColumn: { flexBasis: '100%' },
-
-  ruleLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  ruleIconRing: {
+    width: 32, height: 32, borderRadius: 16, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: colors.surface,
   },
-
-  ruleLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-    flexShrink: 1,
+  ruleIconStatus: {
+    position: 'absolute', bottom: -1, right: -1, borderRadius: 6,
+    backgroundColor: colors.surface,
   },
-
+  ruleCopy: { flex: 1, minWidth: 0, gap: 2 },
+  ruleLabel: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
   ruleValue: {
     fontSize: 14,
     fontWeight: '700',
-    color: colors.textPrimary,
   },
 
   /* PROFILE */
@@ -2008,7 +1930,6 @@ const localStyles = StyleSheet.create({
   },
 
   detailsSheet: {
-    height: Dimensions.get('window').height * 0.75,
     backgroundColor: colors.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
@@ -2045,6 +1966,7 @@ const localStyles = StyleSheet.create({
   },
 
   sheetTitle: {
+    flex: 1,
     color: colors.textPrimary,
     fontSize: 18,
     fontWeight: '800',
@@ -2081,14 +2003,13 @@ const localStyles = StyleSheet.create({
 
   photoClose: {
     position: 'absolute',
-    top: 55,
-    right: 22,
     zIndex: 2,
-    padding: 10,
+    width: 48, height: 48,
+    alignItems: 'center', justifyContent: 'center',
   },
 
   fullScreenPhoto: {
     width: '100%',
     height: '80%',
   },
-});
+}));

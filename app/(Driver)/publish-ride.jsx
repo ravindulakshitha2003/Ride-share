@@ -24,11 +24,10 @@ import {
 } from "react-native";
 import MapView, { Marker, Polyline } from "react-native-maps";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-import { colors } from "../../theme/colors";
+import { dashboardColors as colors } from "../../theme/colors";
 import { useRoute } from "../../context/RouteContext";
 import { setMapPickerSelectionHandler } from "../../context/mapNavigation";
 import PlaceInput from "../../components/map/PlaceInput";
@@ -75,6 +74,7 @@ function formatDuration(min) {
 
 // ─────────────── Screen ───────────────
 
+// Choose and save a driving route before starting the publishing form.
 export default function PublishRideScreen() {
   const router = useRouter();
   const mapRef = useRef(null);
@@ -300,9 +300,7 @@ export default function PublishRideScreen() {
   const canContinue = status === "ready" && !saving;
 
   return (
-    <LinearGradient colors={[colors.background, colors.gradientEnd]} style={styles.flex}>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
+    <View style={[styles.flex, { backgroundColor: colors.surface }]} >
 
       <SafeAreaView edges={["top", "left", "right"]} style={styles.flex}>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
@@ -334,6 +332,7 @@ export default function PublishRideScreen() {
             {/* pickup + destination */}
             <View style={[styles.card, styles.inputsCard]}>
               <PlaceInput
+                appearance="freshMobility"
                 label="Pickup"
                 color={colors.success}
                 value={origin}
@@ -359,6 +358,7 @@ export default function PublishRideScreen() {
               </Pressable>
 
               <PlaceInput
+                appearance="freshMobility"
                 label="Destination"
                 color={colors.error}
                 value={destination}
@@ -551,7 +551,7 @@ export default function PublishRideScreen() {
           </View>
         </View>
       </SafeAreaView>
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -594,14 +594,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    ...SHADOW,
   },
   header: { marginTop: SP.lg, marginBottom: SP.xxl },
   h1: { fontSize: 28, lineHeight: 34, fontWeight: "800", color: colors.text, letterSpacing: -0.4 },
   sub: { fontSize: 15, lineHeight: 22, color: colors.textMuted, marginTop: SP.sm },
 
   // cards
-  card: { backgroundColor: colors.surface, borderRadius: R.lg, padding: SP.xl, ...SHADOW },
+  card: { backgroundColor: colors.surface, borderRadius: R.lg, padding: SP.lg, borderWidth: 1, borderColor: colors.border },
   inputsCard: { zIndex: 5 }, // keeps the suggestion list above the map
   swapBtn: {
     alignSelf: "flex-end",
@@ -637,7 +636,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SP.md,
     borderRadius: R.pill,
     backgroundColor: colors.surface,
-    ...SHADOW,
   },
   mapBtnOn: { backgroundColor: colors.primary },
   mapBtnText: { marginLeft: 6, fontSize: 13, fontWeight: "700", color: colors.primary },
@@ -675,7 +673,6 @@ const styles = StyleSheet.create({
     borderRadius: R.lg,
     paddingVertical: SP.lg,
     marginTop: SP.lg,
-    ...SHADOW,
   },
   stat: { flex: 1, alignItems: "center" },
   statValue: { fontSize: 17, fontWeight: "800", color: colors.white },
@@ -692,7 +689,6 @@ const styles = StyleSheet.create({
     marginTop: SP.md,
     borderWidth: 2,
     borderColor: "transparent",
-    ...SHADOW,
   },
   routeCardOn: { backgroundColor: colors.tint, borderColor: colors.primary },
   swatch: { width: 6, height: 38, borderRadius: 3, marginRight: SP.md },

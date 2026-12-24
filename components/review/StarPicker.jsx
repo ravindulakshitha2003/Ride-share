@@ -10,7 +10,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { RATING_ICONS, RATING_LABELS } from '../../config/reviewConfig';
 import { ratingTone, SP } from './reviewUi';
 

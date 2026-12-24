@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { freshMobility as colors } from '../../theme/colors';
+import { dashboardColors as colors } from '../../theme/colors';
 import { SkelBox } from '../ui';
 
 export default function DetailSkeleton() {

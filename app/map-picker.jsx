@@ -18,6 +18,7 @@ import {
 
 import { WebView } from "react-native-webview";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { dashboardColors as C } from "../theme/colors";
 
 
 const INITIAL_LAT = 9.6615;
@@ -119,6 +120,7 @@ function createMapHtml(latitude, longitude) {
 `;
 }
 
+// Allow a place to be selected using search or the interactive map.
 export default function MapPickerScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
@@ -294,7 +296,7 @@ export default function MapPickerScreen() {
             disabled={searching}
           >
             {searching ? (
-              <ActivityIndicator color="#FFFFFF" />
+              <ActivityIndicator color={C.surface} />
             ) : (
               <Text style={styles.searchButtonText}>
                 Search
@@ -406,12 +408,12 @@ export default function MapPickerScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: C.surface,
   },
 
   searchPanel: {
     padding: 14,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: C.surface,
     zIndex: 2,
   },
 
@@ -419,7 +421,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     marginBottom: 10,
-    color: "#29243F",
+    color: C.textPrimary,
   },
 
   searchRow: {
@@ -432,24 +434,24 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 46,
     borderWidth: 1,
-    borderColor: "#DDDAF5",
+    borderColor: C.border,
     borderRadius: 10,
     paddingHorizontal: 12,
     fontSize: 14,
-    color: "#29243F",
+    color: C.textPrimary,
   },
 
   searchButton: {
     height: 46,
     paddingHorizontal: 16,
-    backgroundColor: "#5B4BDB",
+    backgroundColor: C.primary,
     borderRadius: 10,
     justifyContent: "center",
     alignItems: "center",
   },
 
   searchButtonText: {
-    color: "#FFFFFF",
+    color: C.surface,
     fontWeight: "700",
   },
 
@@ -457,31 +459,31 @@ const styles = StyleSheet.create({
     maxHeight: 180,
     marginTop: 8,
     borderWidth: 1,
-    borderColor: "#EEEEEE",
+    borderColor: C.border,
     borderRadius: 10,
   },
 
   resultItem: {
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEEEEE",
+    borderBottomColor: C.border,
   },
 
   resultTitle: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#29243F",
+    color: C.textPrimary,
   },
 
   resultCoordinates: {
     marginTop: 4,
     fontSize: 11,
-    color: "#777777",
+    color: C.textSecondary,
   },
 
   errorText: {
     marginTop: 8,
-    color: "#B00020",
+    color: C.danger,
     fontSize: 12,
   },
 
@@ -496,19 +498,19 @@ const styles = StyleSheet.create({
 
   bottomPanel: {
     padding: 16,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: C.surface,
   },
 
   confirmTitle: {
     fontSize: 17,
     fontWeight: "700",
     marginBottom: 6,
-    color: "#29243F",
+    color: C.textPrimary,
   },
 
   placeName: {
     fontSize: 12,
-    color: "#5B4BDB",
+    color: C.primary,
     marginBottom: 8,
   },
 
@@ -516,11 +518,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 21,
     marginBottom: 12,
-    color: "#555555",
+    color: C.textSecondary,
   },
 
   confirmButton: {
-    backgroundColor: "#5B4BDB",
+    backgroundColor: C.primary,
     padding: 15,
     borderRadius: 12,
     alignItems: "center",
@@ -531,7 +533,7 @@ const styles = StyleSheet.create({
   },
 
   confirmButtonText: {
-    color: "#FFFFFF",
+    color: C.surface,
     fontWeight: "700",
   },
 });

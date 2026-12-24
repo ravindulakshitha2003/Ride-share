@@ -6,7 +6,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { colors as C, dashboardColors as F } from '../../theme/colors';
 
 // Same names as the backend's BookingStatus. All colors come from theme/colors.js.
 export const STATUS_STYLE = {
@@ -17,13 +17,27 @@ export const STATUS_STYLE = {
   COMPLETED: { bg: C.infoSoft, fg: C.info, icon: 'flag-checkered', label: 'Completed' },
 };
 
-export default function StatusBadge({ status }) {
-  const style = STATUS_STYLE[status] ?? STATUS_STYLE.CANCELLED;
+export const FRESH_STATUS_STYLE = {
+  PENDING: { ...STATUS_STYLE.PENDING, bg: F.secondary, fg: F.textSecondary },
+  CONFIRMED: { ...STATUS_STYLE.CONFIRMED, bg: F.successSurface, fg: F.successForeground },
+  REJECTED: { ...STATUS_STYLE.REJECTED, bg: F.dangerSurface, fg: F.dangerForeground },
+  CANCELLED: { ...STATUS_STYLE.CANCELLED, bg: F.dangerSurface, fg: F.dangerForeground },
+  COMPLETED: { ...STATUS_STYLE.COMPLETED, bg: F.successSurface, fg: F.successForeground },
+};
+
+// Display the actual booking status using the selected palette and optional role-specific label.
+export default function StatusBadge({ status, appearance, label }) {
+  const fresh = appearance === 'freshMobility';
+  const style = fresh
+    ? FRESH_STATUS_STYLE[String(status || '').toUpperCase()] ?? {
+        bg: F.subtleSurface, fg: F.textSecondary, icon: 'information-outline', label: 'Unknown',
+      }
+    : STATUS_STYLE[status] ?? STATUS_STYLE.CANCELLED;
 
   return (
-    <View style={[styles.badge, { backgroundColor: style.bg }]}>
+    <View style={[styles.badge, fresh && styles.freshBadge, { backgroundColor: style.bg }]}>
       <Icon name={style.icon} size={14} color={style.fg} />
-      <Text style={[styles.text, { color: style.fg }]}>{style.label}</Text>
+      <Text style={[styles.text, { color: style.fg }]}>{label ?? style.label}</Text>
     </View>
   );
 }
@@ -37,5 +51,6 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 999,
   },
-  text: { fontSize: 12, fontWeight: '800', marginLeft: 5 },
+  freshBadge: { height: 'auto', minHeight: 28, paddingVertical: 5, flexShrink: 1 },
+  text: { flexShrink: 1, fontSize: 12, fontWeight: '800', marginLeft: 5 },
 });

@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { bookRideSeat } from '../api/bookingApi';
 import { MAX_W, R, SP } from '../components/ui';
-import { freshMobility as C } from '../theme/colors';
+import { dashboardColors as C } from '../theme/colors';
 import { useToast } from '../context/ToastContext';
 
 function formatCurrency(amount, currency = 'Rs') {
@@ -228,7 +228,7 @@ export default function BookingScreen() {
                 [
                   {
                     text: 'View Search',
-                    onPress: () => router.replace('/resultsScreen'),
+                    onPress: () => router.replace('/(dashbord)/resultsScreen'),
                   },
                 ]
               );
@@ -366,9 +366,9 @@ export default function BookingScreen() {
             accessibilityState={{ disabled: isBooking, busy: isBooking }}
             style={({ pressed }) => [styles.bookBtn, (pressed || isBooking) && styles.bookBtnDisabled]}
           >
-            {isBooking && <ActivityIndicator size="small" color={C.textPrimary} />}
-            <Text style={styles.bookBtnText}>{isBooking ? 'Submitting…' : `Confirm ${seatLabel}`}</Text>
-            {!isBooking && <Ionicons name="arrow-forward" size={18} color={C.textPrimary} />}
+            {isBooking && <ActivityIndicator size="small" color={C.textSecondary} />}
+            <Text style={[styles.bookBtnText, isBooking && { color: C.textSecondary }]}>{isBooking ? 'Submitting…' : `Confirm ${seatLabel}`}</Text>
+            {!isBooking && <Ionicons name="arrow-forward" size={18} color={C.surface} />}
           </Pressable>
         </View>
       </View>
@@ -441,10 +441,10 @@ const styles = StyleSheet.create({
   bottomPrice: { flexGrow: 1, flexBasis: 105 },
   bottomPriceValue: { color: C.textPrimary, fontSize: 20, fontWeight: '800' },
   bookBtn: {
-    backgroundColor: C.accent, minHeight: 48, flexGrow: 1, flexBasis: 154, flexDirection: 'row',
+    backgroundColor: C.success, minHeight: 48, flexGrow: 1, flexBasis: 154, flexDirection: 'row',
     gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.md, paddingVertical: SP.sm,
     alignItems: 'center', justifyContent: 'center',
   },
   bookBtnDisabled: { backgroundColor: C.disabled },
-  bookBtnText: { color: C.textPrimary, fontSize: 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
+  bookBtnText: { color: C.surface, fontSize: 15, fontWeight: '800', textAlign: 'center', flexShrink: 1 },
 });

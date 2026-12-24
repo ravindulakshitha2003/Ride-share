@@ -1,7 +1,7 @@
 import { TouchableOpacity, View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { colors } from "../../theme/colors";
+import { dashboardColors as colors } from "../../theme/colors";
 import { useNotifications } from "../../context/notificationContext";
 
 export default function NotificationBell() {
@@ -17,7 +17,7 @@ export default function NotificationBell() {
       hitSlop={10}
       style={styles.wrap}
     >
-      <Ionicons name="notifications-outline" size={26} color={colors.secondary} />
+      <Ionicons name="notifications-outline" size={26} color={colors.textPrimary} />
 
       {unreadCount > 0 && (
         <View style={styles.badge}>

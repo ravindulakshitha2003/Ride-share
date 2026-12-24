@@ -14,34 +14,24 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
 import useAuth from '../../hooks/useAuth';
 import MyReviewsLink from '../../components/review/MyReviewsLink';
 
-const C = {
-  primary: '#5B4BDB',
-  secondary: '#312E81',
-  accent: '#F0ABFC',
-  background: '#F8F7FF',
-  text: '#24213B',
-  textMuted: 'rgba(36,33,59,0.6)',
-  white: '#FFFFFF',
-  border: '#E4E1F5',
-  tint: '#EEEBFF',
-  gradientEnd: '#E9E4FF',
-  danger: '#DC2626',
-};
+import { dashboardColors as C } from '../../theme/colors';
+import { useRouter } from 'expo-router';
 
 const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
 
+// Resolve API errors for profile actions.
 function getErrorMessage(error) {
   return error?.response?.data?.message
     || error?.message
     || 'Something went wrong. Please try again.';
 }
 
+// Format the birth date without a timezone shift.
 function formatDate(value) {
   if (!value) return '-';
 
@@ -54,11 +44,13 @@ function formatDate(value) {
   return value;
 }
 
+// Display the account role in readable form.
 function formatRole(role) {
   if (!role) return 'Not specified';
   return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
 }
 
+// Render a single account field.
 function InfoRow({ icon, label, value, last = false }) {
   return (
     <View style={[styles.infoRow, !last && styles.rowDivider]}>
@@ -74,19 +66,12 @@ function InfoRow({ icon, label, value, last = false }) {
   );
 }
 
-function GradientScreen({ children }) {
-  return (
-    <LinearGradient
-      colors={[C.background, C.gradientEnd]}
-      style={styles.flex}
-    >
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
-      {children}
-    </LinearGradient>
-  );
+// Keep profile loading and account content on the same white canvas.
+function ProfileShell({ children }) {
+  return <View style={styles.flex}>{children}</View>;
 }
 
+// Display account information, review navigation and the existing sign-out flow.
 export default function Profile() {
   const {
     user,
@@ -95,6 +80,7 @@ export default function Profile() {
     refreshUser,
   } = useAuth();
 
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -108,10 +94,9 @@ export default function Profile() {
   useEffect(() => {
     // Reset the fallback whenever the account's photo URL changes.
     setImageFailed(false);
-    console.log('PROFILE USER:', user);
-    console.log('PROFILE IMAGE URL:', profilePhoto || 'No profile photo URL');
   }, [user, profilePhoto]);
 
+  // Refresh the signed-in account information.
   async function handleRefresh() {
     if (!refreshUser) return;
 
@@ -125,6 +110,7 @@ export default function Profile() {
     }
   }
 
+  // Confirm before signing the user out.
   function handleLogout() {
     Alert.alert(
       'Log out',
@@ -148,18 +134,18 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <GradientScreen>
+      <ProfileShell>
         <SafeAreaView style={styles.center}>
           <ActivityIndicator size="large" color={C.primary} />
           <Text style={styles.loadingText}>Loading your profile...</Text>
         </SafeAreaView>
-      </GradientScreen>
+      </ProfileShell>
     );
   }
 
   if (!user) {
     return (
-      <GradientScreen>
+      <ProfileShell>
         <SafeAreaView style={styles.center}>
           <View style={styles.emptyIcon}>
             <Icon name="account-alert-outline" size={42} color={C.primary} />
@@ -172,12 +158,12 @@ export default function Profile() {
             <Text style={styles.primaryButtonText}>Go to login</Text>
           </Pressable>
         </SafeAreaView>
-      </GradientScreen>
+      </ProfileShell>
     );
   }
 
   return (
-    <GradientScreen>
+    <ProfileShell>
       <SafeAreaView style={styles.flex} edges={['top']}>
         <ScrollView
           style={styles.flex}
@@ -198,7 +184,6 @@ export default function Profile() {
           <View style={styles.content}>
             <View style={styles.header}>
               <View>
-                <Text style={styles.eyebrow}>ACCOUNT</Text>
                 <Text style={styles.screenTitle}>My profile</Text>
               </View>
 
@@ -225,11 +210,7 @@ export default function Profile() {
                       source={{ uri: profilePhoto }}
                       style={styles.avatarImage}
                       resizeMode="cover"
-                      onLoad={() => console.log('Profile image loaded successfully')}
-                      onError={(error) => {
-                        console.log('Profile image failed to load:', error.nativeEvent);
-                        setImageFailed(true);
-                      }}
+                      onError={() => setImageFailed(true)}
                     />
                   ) : (
                     <Text style={styles.avatarText}>{initial}</Text>
@@ -252,31 +233,13 @@ export default function Profile() {
 
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Personal information</Text>
-              <Text style={styles.sectionSubtitle}>
-                Your account details
-              </Text>
             </View>
 
             <View style={styles.card}>
               <InfoRow
-                icon="account-outline"
-                label="Full name"
-                value={user.name}
-              />
-              <InfoRow
-                icon="email-outline"
-                label="Email address"
-                value={user.email}
-              />
-              <InfoRow
                 icon="phone-outline"
                 label="Mobile number"
                 value={user.mobile}
-              />
-              <InfoRow
-                icon="account-switch-outline"
-                label="Account role"
-                value={formatRole(user.role)}
               />
               <InfoRow
                 icon="gender-male-female"
@@ -296,17 +259,13 @@ export default function Profile() {
             {/* Ratings & reviews */}
             <MyReviewsLink />
 
-            <View style={styles.accountNote}>
-              <Icon
-                name="shield-check-outline"
-                size={20}
-                color={C.primary}
-              />
-              <Text style={styles.accountNoteText}>
-                Your profile information is loaded securely from your
-                Share-Ride account.
-              </Text>
-            </View>
+            {String(user.role || '').toLowerCase() === 'driver' && (
+              <Pressable onPress={() => router.push('/(Driver)/publish-ride')} accessibilityRole="button" style={styles.publishLink}>
+                <Icon name="car-outline" size={22} color={C.primary} />
+                <Text style={styles.publishText}>Publish a ride</Text>
+                <Icon name="chevron-right" size={22} color={C.primary} />
+              </Pressable>
+            )}
 
             <Pressable
               onPress={handleLogout}
@@ -322,34 +281,12 @@ export default function Profile() {
           </View>
         </ScrollView>
       </SafeAreaView>
-    </GradientScreen>
+    </ProfileShell>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  glowA: {
-    position: 'absolute',
-    top: -80,
-    right: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: C.accent,
-    opacity: 0.28,
-  },
-  glowB: {
-    position: 'absolute',
-    bottom: 120,
-    left: -100,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: C.primary,
-    opacity: 0.1,
-  },
+  flex: { flex: 1, backgroundColor: C.surface },
   container: {
     paddingHorizontal: 20,
     paddingTop: SP.lg,
@@ -375,12 +312,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  eyebrow: {
-    color: C.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-  },
   screenTitle: {
     fontSize: 28,
     lineHeight: 36,
@@ -400,41 +331,36 @@ const styles = StyleSheet.create({
   },
   hero: {
     alignItems: 'center',
-    marginTop: SP.xxxl,
-    marginBottom: SP.xxxl,
+    marginTop: SP.lg,
+    marginBottom: SP.xl,
     paddingHorizontal: SP.md,
   },
   avatarRing: {
-    width: 126,
-    height: 126,
-    borderRadius: 63,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
     backgroundColor: C.white,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: C.border,
-    elevation: 5,
-    shadowColor: C.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 7 },
   },
   avatar: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: C.primary,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   avatarImage: {
-    width: 112,
-    height: 112,
+    width: 80,
+    height: 80,
   },
   avatarText: {
     color: C.white,
-    fontSize: 42,
+    fontSize: 30,
     fontWeight: '800',
   },
   name: {
@@ -487,16 +413,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: SP.xl,
     borderWidth: 1,
     borderColor: C.border,
-    elevation: 4,
-    shadowColor: C.primary,
-    shadowOpacity: 0.08,
-    shadowRadius: 15,
-    shadowOffset: { width: 0, height: 5 },
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: SP.lg,
+    paddingVertical: SP.md,
   },
   rowDivider: {
     borderBottomWidth: 1,
@@ -525,21 +446,8 @@ const styles = StyleSheet.create({
     color: C.text,
     marginTop: 4,
   },
-  accountNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.tint,
-    borderRadius: 14,
-    padding: SP.lg,
-    marginTop: SP.xl,
-  },
-  accountNoteText: {
-    flex: 1,
-    marginLeft: SP.md,
-    color: C.secondary,
-    fontSize: 13,
-    lineHeight: 19,
-  },
+  publishLink: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: SP.md, padding: SP.md, borderRadius: 16, borderWidth: 1, borderColor: C.border, marginTop: SP.md },
+  publishText: { flex: 1, color: C.textPrimary, fontWeight: '700', fontSize: 15 },
   logoutButton: {
     height: 54,
     flexDirection: 'row',
@@ -548,8 +456,8 @@ const styles = StyleSheet.create({
     marginTop: SP.xxl,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: C.white,
+    borderColor: C.dangerSurface,
+    backgroundColor: C.dangerSurface,
   },
   logoutText: {
     color: C.danger,

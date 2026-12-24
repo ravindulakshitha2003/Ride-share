@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 import { useFocusEffect } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { completeBooking, revealCompletionCode } from '../../api/bookingApi';
-import { freshMobility as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 export default function TripVerificationCard({ bookingId, driver = false, onRefresh, onCompleted, disabled = false }) {
   const [code, setCode] = useState('');
@@ -69,8 +69,8 @@ export default function TripVerificationCard({ bookingId, driver = false, onRefr
       ) : null}
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
       {(driver || remaining === 0) && (
-        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy }} disabled={blocked} onPress={submit} style={[styles.button, blocked && styles.disabled]}>
-          {busy && <ActivityIndicator color={C.textPrimary} />}
+        <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy }} disabled={blocked} onPress={submit} style={[styles.button, driver && styles.completeButton, blocked && styles.disabled]}>
+          {busy && <ActivityIndicator color={C.surface} />}
           <Text style={styles.buttonText}>{driver ? 'Verify & complete trip' : expiresAt ? 'Generate new code' : 'Show completion code'}</Text>
         </Pressable>
       )}
@@ -86,8 +86,9 @@ const styles = StyleSheet.create({
   codeBox: { backgroundColor: C.subtleSurface, padding: 16, borderRadius: 12, alignItems: 'center', gap: 8 },
   code: { fontSize: 30, fontWeight: '800', color: C.textPrimary, letterSpacing: 4, textAlign: 'center' },
   input: { borderColor: C.primary, borderWidth: 1, borderRadius: 12, padding: 12, color: C.textPrimary, fontSize: 24, letterSpacing: 4, textAlign: 'center' },
-  button: { minHeight: 48, backgroundColor: C.accent, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 8 },
-  buttonText: { flexShrink: 1, fontWeight: '700', fontSize: 15, color: C.textPrimary, textAlign: 'center' },
+  button: { minHeight: 48, backgroundColor: C.primary, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: 12, gap: 8 },
+  completeButton: { backgroundColor: C.success },
+  buttonText: { flexShrink: 1, fontWeight: '700', fontSize: 15, color: C.surface, textAlign: 'center' },
   disabled: { backgroundColor: C.disabled },
   error: { color: C.danger, fontSize: 14 },
 });

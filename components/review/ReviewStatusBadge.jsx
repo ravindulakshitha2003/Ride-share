@@ -7,7 +7,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 // Look for each backend status. Unknown statuses fall back to "grey".
 export const REVIEW_STATUS_STYLE = {

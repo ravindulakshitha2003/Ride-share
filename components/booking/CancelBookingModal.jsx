@@ -5,9 +5,11 @@ import ReasonModal from './ReasonModal';
 
 const PASSENGER_REASONS = ['Change of plans', 'Found another ride', 'Pickup point too far'];
 
-export default function CancelBookingModal({ cancel }) {
+// Present the shared cancellation dialog using the requested screen appearance.
+export default function CancelBookingModal({ cancel, appearance }) {
   return (
     <ReasonModal
+      appearance={appearance}
       visible={cancel.targetId !== null}
       title="Cancel booking"
       confirmLabel="Cancel booking"

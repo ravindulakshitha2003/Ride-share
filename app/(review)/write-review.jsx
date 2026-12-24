@@ -50,7 +50,7 @@ import {
 } from '../../components/review/reviewUi';
 import { COMMENT_MAX, RATING_LABELS } from '../../config/reviewConfig';
 import { firstName, formatShortDate } from '../../utils/reviewFormat';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 /* ---------- Loading skeleton (same blocks as the real form) ---------- */
 function FormSkeleton() {
@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   primaryBtn: {
     height: 50,
     borderRadius: R.md,
-    backgroundColor: C.primary,
+    backgroundColor: C.success,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  successTitle: { fontSize: 20, fontWeight: '800', color: C.secondary, marginTop: SP.lg, textAlign: 'center' },
+  successTitle: { fontSize: 20, fontWeight: '800', color: C.textPrimary, marginTop: SP.lg, textAlign: 'center' },
   successMessage: {
     fontSize: 14,
     color: C.textSecondary,

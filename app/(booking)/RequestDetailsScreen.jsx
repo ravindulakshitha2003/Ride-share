@@ -25,11 +25,10 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import StatusBadge, { STATUS_STYLE } from '../../components/booking/StatusBadge';
+import StatusBadge, { FRESH_STATUS_STYLE as STATUS_STYLE } from '../../components/booking/StatusBadge';
 import {
   MAX_W,
   PressScale,
@@ -40,7 +39,7 @@ import {
   SP,
   withAlpha,
 } from '../../components/booking/bookingUi';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import ReasonModal from '../../components/booking/ReasonModal';
 import RateTripBar from '../../components/review/RateTripBar';
 
@@ -75,8 +74,8 @@ export default function RequestDetailsScreen() {
       headerShown: true,
       title: 'Request Details',
       headerStyle: { backgroundColor: C.background },
-      headerTintColor: C.secondary,
-      headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+      headerTintColor: C.textPrimary,
+      headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
       headerShadowVisible: false,
     });
   }, [navigation]);
@@ -286,8 +285,7 @@ export default function RequestDetailsScreen() {
 
   if (loading) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-        <View pointerEvents="none" style={styles.glowA} />
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.loadingBanner}>
             <Icon name="progress-clock" size={18} color={C.primary} />
@@ -295,7 +293,7 @@ export default function RequestDetailsScreen() {
           </View>
           <DetailsSkeleton />
         </ScrollView>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -305,8 +303,7 @@ export default function RequestDetailsScreen() {
 
   if (error || !booking) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-        <View pointerEvents="none" style={styles.glowA} />
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         <View style={styles.center}>
           <View style={styles.stateIcon}>
             <Icon name="alert-circle-outline" size={34} color={C.danger} />
@@ -334,7 +331,7 @@ export default function RequestDetailsScreen() {
             <Text style={styles.backButtonText}>Back to requests</Text>
           </Pressable>
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -371,9 +368,7 @@ export default function RequestDetailsScreen() {
   // ---------------------------------------------------------------------------
 
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -384,7 +379,7 @@ export default function RequestDetailsScreen() {
         {/* Booking summary */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>
-            <StatusBadge status={booking.status} />
+            <StatusBadge appearance="freshMobility" status={booking.status} />
 
             <View style={styles.inlineRow}>
               <Icon name="calendar-clock-outline" size={14} color={C.textMuted} />
@@ -429,7 +424,7 @@ export default function RequestDetailsScreen() {
             <Stat
               icon="timer-sand"
               tint={C.lightPink}
-              color={C.secondary}
+              color={C.textPrimary}
               label="Extra time"
               value={formatDuration(detour.extraDurationSeconds || 0)}
             />
@@ -604,6 +599,7 @@ export default function RequestDetailsScreen() {
 
       {/* Reject / cancel reason modal */}
       <ReasonModal
+        appearance="freshMobility"
         visible={reasonFor !== null}
         title={
           reasonFor === 'REJECT'
@@ -622,7 +618,7 @@ export default function RequestDetailsScreen() {
         onConfirm={handleReasonConfirm}
         onCancel={() => setReasonFor(null)}
       />
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -678,6 +674,7 @@ function PointRow({ kind, title, point }) {
   );
 }
 
+// Use green for accepting and red for destructive booking decisions.
 function ActionButton({
   label,
   icon,
@@ -937,7 +934,7 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '800',
     marginBottom: SP.lg,
-    color: C.secondary,
+    color: C.textPrimary,
   },
 
   label: {
@@ -1118,7 +1115,7 @@ const styles = StyleSheet.create({
   },
 
   primaryBtn: {
-    backgroundColor: C.primary,
+    backgroundColor: C.success,
   },
 
   dangerOutlineBtn: {

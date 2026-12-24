@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 
-import { colors as C, freshMobility as F, legacyPlaceInputColors } from "../../theme/colors";
+import { colors as C, dashboardColors as F, legacyPlaceInputColors } from "../../theme/colors";
 
 // Photon = free OpenStreetMap search. No API key.
 const PHOTON_URL = "https://photon.komoot.io/api/";

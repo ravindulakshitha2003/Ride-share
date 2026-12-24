@@ -10,7 +10,7 @@ import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { MAX_W, PressScale, R, SHADOW, SP } from './reviewUi';
 
 export default function RateTripBar({
