@@ -43,7 +43,7 @@ import {
   formatDuration,
   timeAgo,
 } from '../../utils/bookingFormat';
-import RateTripBar from '../../components/review/RateTripBar';
+//import RateTripBar from '../../components/review/RateTripBar';
 
 const MIN_WALK_M = 20; // ignore tiny walks such as 2 m
 const WALK_M_PER_MIN = 80; // average walking speed for the estimate
