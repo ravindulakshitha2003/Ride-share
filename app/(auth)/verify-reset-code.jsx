@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { colors } from '../../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../../theme/colors';
 import AuthLayout from '../../components/AuthLayout';
 import CodeInput from '../../components/CodeInput';
 import useCountdown from '../../hooks/useCountdown';
@@ -122,11 +123,11 @@ export default function VerifyResetCode() {
 
 const styles = StyleSheet.create({
   error: { color: colors.error, fontSize: 13, marginTop: 12 },
-  info: { color: '#16A34A', fontSize: 13, marginTop: 12 },
+  info: { color: colors.success, fontSize: 13, marginTop: 12 },
   timer: { color: colors.text, opacity: 0.7, fontSize: 13, marginTop: 14 },
   resend: { color: colors.primary, fontWeight: 'bold', marginTop: 14 },
   button: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.button,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',

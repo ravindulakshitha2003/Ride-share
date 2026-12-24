@@ -7,7 +7,9 @@ import {
   View,
 } from 'react-native';
 
-import { colors } from '../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../theme/colors';
+import { BackgroundCircles } from './ride/rideDesign';
 
 // The shared look of the forgot-password and verification screens:
 // a white card with the share-ride name, a title and a short explanation.
@@ -17,6 +19,8 @@ export default function AuthLayout({ title, subtitle, children, footer }) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Orange and teal circles behind the page */}
+      <BackgroundCircles />
       <ScrollView
         contentContainerStyle={styles.container}
         keyboardShouldPersistTaps="handled"
@@ -45,7 +49,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 24,
   },
-  brand: { fontSize: 26, fontWeight: 'bold', color: colors.secondary },
+  brand: { fontSize: 26, fontWeight: 'bold', color: colors.primary },
   title: {
     fontSize: 24,
     fontWeight: 'bold',

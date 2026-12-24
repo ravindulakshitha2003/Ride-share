@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { colors } from '../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../theme/colors';
 
 // Six boxes for a verification code. One hidden input receives the typing,
 // so pasting a code and the keyboard's "code from email" suggestion both work.
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
   boxActive: { borderColor: colors.primary },
   boxError: { borderColor: colors.error },
   digit: { fontSize: 22, fontWeight: 'bold', color: colors.text },
-  placeholder: { color: '#9CA3AF', fontWeight: 'normal' },
+  placeholder: { color: colors.placeholder, fontWeight: 'normal' },
   hidden: { position: 'absolute', opacity: 0, height: 1, width: 1 },
 });
 
