@@ -42,14 +42,13 @@ import {
   findNodeHandle,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { colors } from '../../theme/colors';
-import client from '../../api/client';
+import { dashboardColors as colors } from '../../theme/colors';
+import { getMyVehicles, createVehicle } from '../../api/vehicleApi';
 import { useNotifications } from '../../context/notificationContext';
 
 /* ===========================================================================
@@ -57,6 +56,7 @@ import { useNotifications } from '../../context/notificationContext';
  * ========================================================================= */
 const C = {
   ...colors,
+  secondary: colors.textPrimary,
   status: {
     pending: colors.warning,
     approved: colors.success,
@@ -70,11 +70,11 @@ const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
 const SHADOW = Platform.select({
   ios: {
     shadowColor: C.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 8 },
   },
-  android: { elevation: 6, shadowColor: C.primary },
+  android: { elevation: 1, shadowColor: C.primary },
   default: {},
 });
 const MAX_W = 560;
@@ -143,13 +143,12 @@ function useReducedMotion() {
  * =========================================================================== */
 const api = {
   async listVehicles() {
-    const response = await client.get('/api/vehicles/me');
-    const data = response.data;
+    const data = await getMyVehicles();
     return Array.isArray(data) ? data : (data?.vehicles || data?.data || []);
   },
   async createVehicle(formData) {
-    const response = await client.post('/api/vehicles', formData);
-    return response.data?.vehicle || response.data?.data || response.data;
+    const data = await createVehicle(formData);
+    return data?.vehicle || data?.data || data;
   },
 };
 
@@ -260,11 +259,9 @@ function validateStep(step, f) {
  * ========================================================================= */
 function GradientScreen({ children }) {
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={S.flex}>
-      <View pointerEvents="none" style={S.glowA} />
-      <View pointerEvents="none" style={S.glowB} />
+    <View style={[S.flex, { backgroundColor: C.surface }]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -1428,7 +1425,7 @@ const S = StyleSheet.create({
   badgeDot: { width: 7, height: 7, borderRadius: 4, marginRight: 6 },
   badgeText: { fontSize: 12, fontWeight: '700' },
 
-  successCircle: { width: 128, height: 128, borderRadius: 64, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', ...SHADOW },
+  successCircle: { width: 128, height: 128, borderRadius: 64, backgroundColor: C.success, alignItems: 'center', justifyContent: 'center', ...SHADOW },
 
   cardImg: { width: '100%', height: 150, borderRadius: R.md, backgroundColor: C.tint },
   cardTitle: { fontSize: 18, fontWeight: '800', color: C.text },

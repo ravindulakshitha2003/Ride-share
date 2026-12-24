@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 export const R = { sm: 12, md: 16, lg: 24, xl: 28, pill: 999 };
 export const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
@@ -15,11 +15,11 @@ export const MAX_W = 560;
 export const SHADOW = Platform.select({
   ios: {
     shadowColor: C.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
   },
-  android: { elevation: 6, shadowColor: C.primary },
+  android: { elevation: 1, shadowColor: C.primary },
   default: {},
 });
 

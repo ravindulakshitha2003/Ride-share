@@ -12,27 +12,12 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 
 /* =======================================================
    DESIGN TOKENS & HELPERS
 ======================================================= */
 
-const C = {
-  primary: '#5B4BDB',
-  secondary: '#312E81',
-  accent: '#F0ABFC',
-  background: '#F8F7FF',
-  surface: '#FFFFFF',
-  text: '#24213B',
-  textMuted: 'rgba(36,33,59,0.6)',
-  border: '#E4E1F5',
-  tint: '#EEEBFF',
-  success: '#16A34A',
-  star: '#F59E0B',
-  greySoft: '#F1F0F7',
-  grey: '#6B7280',
-};
+import { dashboardColors as C } from '../../theme/colors';
 
 function formatCurrency(amount, currency = 'Rs') {
   if (amount == null || Number.isNaN(Number(amount))) {
@@ -112,9 +97,8 @@ export default function RideDetailsScreen() {
   // Continue to the next screen. Do not call the old
   // /api/v1/route-matching/book endpoint from this screen.
   const handleContinue = () => {
-      console.log("|")
     router.push({
-      pathname: './ride-details',
+      pathname: '/ride-details',
       params: {
         ride: JSON.stringify(ride),
         passengers: String(passengers),
@@ -147,10 +131,7 @@ export default function RideDetailsScreen() {
         showsVerticalScrollIndicator={false}
       >
         {/* Route Card Hero */}
-        <LinearGradient
-          colors={[C.primary, C.secondary]}
-          style={styles.heroCard}
-        >
+        <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <View>
               <Text style={styles.heroDate}>
@@ -184,7 +165,7 @@ export default function RideDetailsScreen() {
             <Icon
               name="ray-start-end"
               size={22}
-              color={C.accent}
+              color={C.primary}
               style={{ marginHorizontal: 12 }}
             />
 
@@ -197,7 +178,7 @@ export default function RideDetailsScreen() {
               </Text>
             </View>
           </View>
-        </LinearGradient>
+        </View>
 
         {/* Driver Profile */}
         <View style={styles.card}>
@@ -219,7 +200,7 @@ export default function RideDetailsScreen() {
 
             <View style={{ flex: 1, marginLeft: 14 }}>
               <Text style={styles.driverName}>
-                {driver.name || 'Verified Driver'}
+                {driver.name || 'Driver'}
               </Text>
 
               <View style={styles.ratingRow}>
@@ -320,9 +301,6 @@ export default function RideDetailsScreen() {
               <Text style={styles.passengerCount}>
                 {passengers} {passengers === 1 ? 'Passenger' : 'Passengers'}
               </Text>
-              <Text style={styles.passengerSubtext}>
-                Selected on the search results screen
-              </Text>
             </View>
           </View>
         </View>
@@ -412,6 +390,7 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   heroCard: {
+    backgroundColor: C.secondary,
     borderRadius: 20,
     padding: 20,
     marginBottom: 16,
@@ -422,28 +401,28 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   heroDate: {
-    color: 'rgba(255,255,255,0.85)',
+    color: C.textPrimary,
     fontSize: 13,
     fontWeight: '600',
   },
   heroDuration: {
-    color: 'rgba(255,255,255,0.6)',
+    color: C.textSecondary,
     fontSize: 12,
     marginTop: 2,
   },
   heroPriceBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: C.surface,
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 999,
   },
   heroPriceValue: {
-    color: C.surface,
+    color: C.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
   heroPricePerSeat: {
-    color: 'rgba(255,255,255,0.7)',
+    color: C.textSecondary,
     fontSize: 11,
   },
   heroRouteRow: {
@@ -451,20 +430,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heroTime: {
-    color: C.surface,
+    color: C.textPrimary,
     fontSize: 17,
     fontWeight: '800',
   },
   heroPlace: {
-    color: 'rgba(255,255,255,0.85)',
+    color: C.textPrimary,
     fontSize: 13,
     marginTop: 4,
   },
   card: {
     backgroundColor: C.surface,
     borderRadius: 16,
-    padding: 18,
-    marginBottom: 16,
+    padding: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: C.border,
   },

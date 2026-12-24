@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { searchAvailableRides } from '../api/rideService';
+import { searchAvailableRides } from '../api/rideApi';
 
 /**
  * Custom React Hook to manage ride matching search state, loading indicators,

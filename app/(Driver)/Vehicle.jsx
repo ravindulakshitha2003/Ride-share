@@ -19,14 +19,15 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
+import NotificationBell from '../../components/notifications/notificationBell';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { colors } from '../../theme/colors';
-import client from '../../api/client';
+import { dashboardColors as colors } from '../../theme/colors';
+import { getMyVehicles } from '../../api/vehicleApi';
 
 const C = {
   ...colors,
+  secondary: colors.textPrimary,
   status: {
     pending: colors.warning,
     approved: colors.success,
@@ -40,11 +41,11 @@ const SP = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, xxxl: 32 };
 const SHADOW = Platform.select({
   ios: {
     shadowColor: C.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
     shadowOffset: { width: 0, height: 8 },
   },
-  android: { elevation: 6, shadowColor: C.primary },
+  android: { elevation: 1, shadowColor: C.primary },
   default: {},
 });
 const MAX_W = 560;
@@ -72,19 +73,16 @@ function normalizeVehicle(vehicle) {
 }
 
 async function getVehicles() {
-  const response = await client.get('/api/vehicles/me');
-  const data = response.data;
+  const data = await getMyVehicles();
   const list = Array.isArray(data) ? data : data?.vehicles || data?.data || [];
   return list.map(normalizeVehicle);
 }
 
 function GradientScreen({ children }) {
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
       {children}
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -289,6 +287,7 @@ export default function VehiclePage() {
                 <Text style={styles.eyebrow}>DRIVER GARAGE</Text>
                 <Text style={styles.heading}>My vehicles</Text>
               </View>
+              <NotificationBell />
               <Pressable onPress={() => router.push('/Addvehical')} style={styles.addIconButton} accessibilityRole="button" accessibilityLabel="Add a vehicle">
                 <Icon name="plus" size={24} color={C.white} />
               </Pressable>

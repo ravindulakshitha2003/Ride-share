@@ -1,1285 +1,418 @@
-import React, {
-  memo,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-
+import React, { memo, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  FlatList,
-  Platform,
   Pressable,
-  RefreshControl,
+  SectionList,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
-
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
-import { useNotifications } from '../../hooks/useNotifications';
+import { MAX_W, R, SP, SkelBox, withAlpha } from '../../components/ui';
+import { BackgroundCircles, useAppFonts, withFont } from '../../components/ride/rideDesign';
+import { useNotifications } from '../../context/notificationContext';
 import useAuth from '../../hooks/useAuth';
-import { withAlpha } from '../../components/booking/bookingUi';
-import { colors } from '../../theme/colors';
+import { dashboardColors as C, freshMobility } from '../../theme/colors';
+import { getBookingNotificationRole } from '../../utils/bookingNotification';
 
-/* =======================================================
-   DESIGN TOKENS
-======================================================= */
+const FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'unread', label: 'Unread' },
+];
 
-const C = colors;
-
-const R = {
-  sm: 12,
-  md: 16,
-  lg: 20,
-  xl: 24,
-  pill: 999,
+const EVENT_ICONS = {
+  'booking.created': { name: 'clipboard-clock-outline', color: freshMobility.warningForeground, surface: freshMobility.warningSurface },
+  'booking.accepted': { name: 'check-circle-outline', color: C.success, surface: C.successSurface },
+  'booking.confirmed': { name: 'check-circle-outline', color: C.success, surface: C.successSurface },
+  'booking.rejected': { name: 'close-circle-outline', color: C.danger, surface: C.dangerSurface },
+  'booking.cancelled': { name: 'calendar-remove-outline', color: C.danger, surface: C.dangerSurface },
+  'booking.completed': { name: 'flag-checkered', color: C.success, surface: C.successSurface },
+  'ride.published': { name: 'car-side', color: C.primary, surface: C.subtleSurface },
+  'ride.cancelled': { name: 'calendar-remove-outline', color: C.danger, surface: C.dangerSurface },
 };
 
-const SP = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-};
+const DEFAULT_ICON = { name: 'bell-outline', color: C.primary, surface: C.subtleSurface };
 
-const MAX_W = 560;
-
-const SHADOW = Platform.select({
-  ios: {
-    shadowColor: C.primary,
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  android: {
-    elevation: 4,
-    shadowColor: C.primary,
-  },
-  default: {},
-});
-
-/* =======================================================
-   WHICH NOTIFICATIONS OPEN THE DRIVER'S REQUEST DETAILS
-======================================================= */
-
-const REQUEST_NOTIFICATION_TYPES = ['booking.created'];
-
-/* =======================================================
-   NORMALIZE ROLE
-   Accepts 'DRIVER', 'driver', ' Passenger ' etc.
-======================================================= */
-
-function normalizeRole(role) {
-  if (typeof role !== 'string') {
-    return null;
-  }
-
-  const normalizedRole = role.trim().toLowerCase();
-
-  if (
-    normalizedRole === 'driver' ||
-    normalizedRole === 'passenger'
-  ) {
-    return normalizedRole;
-  }
-
-  return null;
+function getCreatedDate(createdAt) {
+  if (!createdAt) return null;
+  const date = new Date(createdAt);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/* =======================================================
-   RESOLVE ROLE FOR booking.created
-
-   Order of checks:
-   1. data.role               (new notifications)
-   2. passengerId / driverId  compared with the logged-in user id
-   3. data.title === 'REQUEST' (only the driver copy has this)
-   4. account role            (last resort, old behaviour)
-======================================================= */
-
-function resolveBookingCreatedRole(data, userId, authenticatedRole) {
-  const explicit = normalizeRole(data?.role);
-
-  if (explicit) {
-    return { role: explicit, source: 'data.role' };
-  }
-
-  const me = userId != null ? String(userId) : null;
-
-  if (me) {
-    if (data?.passengerId != null && String(data.passengerId) === me) {
-      return { role: 'passenger', source: 'passengerId matches user' };
-    }
-
-    if (data?.driverId != null && String(data.driverId) === me) {
-      return { role: 'driver', source: 'driverId matches user' };
-    }
-  }
-
-  if (data?.title === 'REQUEST') {
-    return { role: 'driver', source: 'data.title REQUEST' };
-  }
-
-  if (authenticatedRole) {
-    return { role: authenticatedRole, source: 'account role' };
-  }
-
-  return { role: null, source: 'none' };
+function formatTimestamp(createdAt, isToday) {
+  const date = getCreatedDate(createdAt);
+  if (!date) return '';
+  if (isToday) return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return date.toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-/* =======================================================
-   DEBUG LOG - ONE console.log WITH ALL NOTIFICATION DATA
-======================================================= */
+function getSections(notifications, filter) {
+  const today = { key: 'today', title: 'Today', data: [] };
+  const earlier = { key: 'earlier', title: 'Earlier', data: [] };
+  const todayDate = new Date().toDateString();
 
-function logNotificationDetails(action, item, resolved) {
-  const payload = {
-    action,
-    loggedAt: new Date().toISOString(),
-
-    // Everything the receiver got in the notification
-    notification: {
-      _id: item._id,
-      type: item.type,
-      title: item.title,
-      body: item.body,
-      createdAt: item.createdAt,
-      readAt: item.readAt,
-      data: item.data,
-    },
-
-    // How this screen interpreted it
-    resolved,
-  };
-
-  console.log(
-    `\n========== NOTIFICATION DETAILS (${action}) ==========\n` +
-      JSON.stringify(payload, null, 2) +
-      '\n=====================================================\n'
-  );
-}
-
-/* =======================================================
-   ANIMATED PRESSABLE
-======================================================= */
-
-function PressScale({ onPress, disabled, style, children }) {
-  const scale = useRef(new Animated.Value(1)).current;
-
-  function animateTo(value) {
-    Animated.spring(scale, {
-      toValue: value,
-      useNativeDriver: true,
-      speed: 40,
-      bounciness: 4,
-    }).start();
+  for (const item of notifications) {
+    if (filter === 'unread' && item.readAt) continue;
+    const section = getCreatedDate(item.createdAt)?.toDateString() === todayDate ? today : earlier;
+    section.data.push(item);
   }
 
+  return [today, earlier].filter((section) => section.data.length > 0);
+}
+
+// Render an accessible notification action with its busy state.
+function Action({ label, icon, onPress, styles, centered = false, prominent = false, disabled = false, busy = false }) {
   return (
     <Pressable
-      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ busy, disabled }}
       disabled={disabled}
-      onPressIn={() => animateTo(0.97)}
-      onPressOut={() => animateTo(1)}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.action,
+        centered && styles.centeredAction,
+        prominent && styles.primaryAction,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}
     >
-      <Animated.View
-        style={[
-          style,
-          {
-            transform: [{ scale }],
-          },
-        ]}
-      >
-        {children}
-      </Animated.View>
+      {busy && <ActivityIndicator size="small" color={prominent ? C.surface : C.primary} />}
+      <Text style={[styles.actionLabel, prominent && styles.prominentLabel]}>{label}</Text>
+      {icon && <Icon name={icon} size={18} color={prominent ? C.surface : C.primary} accessible={false} />}
     </Pressable>
   );
 }
 
-/* =======================================================
-   TIME FORMATTER
-======================================================= */
+// Present each notification as a single row with its route and available action.
+const NotificationCard = memo(function NotificationCard({ item, userId, isToday, onRead, onOpenBooking, styles }) {
+  const unread = !item.readAt;
+  const primaryOpacity = unread ? 0.18 : 0.09;
+  const accentOpacity = unread ? 0.25 : 0.16;
+  const icon = EVENT_ICONS[item.type] ?? DEFAULT_ICON;
+  const timestamp = formatTimestamp(item.createdAt, isToday);
+  const { origin, destination, bookingId: id, booking_id: legacyId } = item.data ?? {};
+  const bookingId = id ?? legacyId;
+  const role = getBookingNotificationRole(item, userId);
+  const isIncoming = role === 'DRIVER' && item.type === 'booking.created';
+  const bookingAction = role === 'PASSENGER' ? 'View booking' : isIncoming ? 'Review request' : 'View request';
 
-function timeAgo(dateString) {
-  if (!dateString) {
-    return '';
+  function openBooking() {
+    if (unread) onRead(item._id);
+    onOpenBooking(bookingId, role);
   }
-
-  const diffSec = Math.floor(
-    (new Date() - new Date(dateString)) / 1000
-  );
-
-  if (!Number.isFinite(diffSec) || diffSec < 0) {
-    return '';
-  }
-
-  if (diffSec < 60) {
-    return 'Just now';
-  }
-
-  const diffMin = Math.floor(diffSec / 60);
-
-  if (diffMin < 60) {
-    return `${diffMin}m ago`;
-  }
-
-  const diffH = Math.floor(diffMin / 60);
-
-  if (diffH < 24) {
-    return `${diffH}h ago`;
-  }
-
-  const diffD = Math.floor(diffH / 24);
-
-  if (diffD < 7) {
-    return `${diffD}d ago`;
-  }
-
-  return new Date(dateString).toLocaleDateString([], {
-    month: 'short',
-    day: 'numeric',
-  });
-}
-
-/* =======================================================
-   NOTIFICATION TYPE STYLES (role-aware for booking.created)
-======================================================= */
-
-function getEventMeta(type, role) {
-  switch (type) {
-    case 'ride.published':
-      return {
-        icon: 'car-clock',
-        tag: 'Ride Published',
-        tone: {
-          bg: C.successSoft,
-          fg: C.success,
-        },
-      };
-
-    case 'booking.created':
-      if (role === 'passenger') {
-        return {
-          icon: 'send-check-outline',
-          tag: 'Request Sent',
-          tone: {
-            bg: C.warningSoft,
-            fg: C.amber,
-          },
-        };
-      }
-
-      if (role === 'driver') {
-        return {
-          icon: 'seat-passenger',
-          tag: 'New Request',
-          tone: {
-            bg: C.tint,
-            fg: C.primary,
-          },
-        };
-      }
-
-      return {
-        icon: 'seat-passenger',
-        tag: 'Booking Alert',
-        tone: {
-          bg: C.tint,
-          fg: C.primary,
-        },
-      };
-
-    case 'booking.confirmed':
-      return {
-        icon: 'seat-passenger',
-        tag: 'Booking Alert',
-        tone: {
-          bg: C.tint,
-          fg: C.primary,
-        },
-      };
-
-    case 'ride.cancelled':
-      return {
-        icon: 'alert-circle-outline',
-        tag: 'Cancelled',
-        tone: {
-          bg: C.dangerSoft,
-          fg: C.danger,
-        },
-      };
-
-    default:
-      return {
-        icon: 'bell-ring-outline',
-        tag: 'Update',
-        tone: {
-          bg: C.warningSoft,
-          fg: C.amber,
-        },
-      };
-  }
-}
-
-/* =======================================================
-   NOTIFICATION CARD
-======================================================= */
-
-function NotificationCard({
-  item,
-  userRole,
-  userId,
-  onMarkAsRead,
-  onNavigateDetails,
-  onNavigateRequest,
-  onNavigateBooking,
-}) {
-  const [expanded, setExpanded] = useState(false);
-
-  const isUnread = !item.readAt;
-
-  const { origin, destination } = item.data || {};
-
-  // Booking ID sent by the backend.
-  const bookingId =
-    item.data?.bookingId ?? item.data?.booking_id ?? null;
-
-  /* =====================================================
-     ROLE DETECTION
-
-     A driver can also book a ride as a passenger, so the
-     logged-in account role is NOT enough.
-
-     1. booking.created:
-        ONLY notification.data.role decides the role.
-        No fallback to the account role. If it is missing
-        or invalid, no role-specific buttons are shown.
-
-     2. Other booking.* events:
-        Use notification.data.role if the backend sends it,
-        otherwise fall back to the account role.
-
-     3. All other notification types:
-        Use the authenticated account role.
-  ===================================================== */
-
-  const authenticatedRole = normalizeRole(userRole);
-
-  const isBookingNotification = !!item.type?.startsWith('booking.');
-  const isBookingCreated = item.type === 'booking.created';
-
-  const eventRole = isBookingNotification
-    ? normalizeRole(item.data?.role)
-    : null;
-
-  const createdRole = isBookingCreated
-    ? resolveBookingCreatedRole(item.data, userId, authenticatedRole)
-    : null;
-
-  const notificationRole = isBookingCreated
-    ? createdRole.role
-    : eventRole || authenticatedRole;
-
-  const roleSource = isBookingCreated
-    ? createdRole.source
-    : eventRole
-      ? 'data.role'
-      : 'account role';
-
-  const isPassenger = notificationRole === 'passenger';
-  const isDriver = notificationRole === 'driver';
-
-  const meta = getEventMeta(item.type, notificationRole);
-
-  // Only driver-role booking.created notifications show this button
-  // (the driver can accept / update the request there).
-  const canOpenRequest =
-    isDriver &&
-    REQUEST_NOTIFICATION_TYPES.includes(item.type) &&
-    !!bookingId;
-
-  // Booking notifications navigate according to the effective role.
-  const canOpenBooking =
-    isBookingNotification &&
-    !!bookingId &&
-    (isPassenger || isDriver);
-
-  // Passenger copy of booking.created is view-only.
-  const isPassengerViewOnly = isBookingCreated && isPassenger;
-
-  const targetScreen = canOpenBooking
-    ? isPassenger
-      ? '/(booking)/PassengerBookingDetailsScreen'
-      : '/(booking)/RequestDetailsScreen'
-    : null;
-
-  const buildResolved = () => ({
-    authenticatedRole,
-    userId: userId != null ? String(userId) : null,
-    eventRole,
-    notificationRole,
-    roleSource,
-    bookingId,
-    isPassenger,
-    isDriver,
-    canOpenRequest,
-    canOpenBooking,
-    targetScreen,
-  });
-
-  /* =====================================================
-     MARK NOTIFICATION AS READ
-  ===================================================== */
-
-  const markReadIfNeeded = () => {
-    if (isUnread && typeof onMarkAsRead === 'function') {
-      Promise.resolve(onMarkAsRead(item._id)).catch((err) => {
-        console.error(
-          'Unable to mark notification as read:',
-          err.response?.data || err.message
-        );
-      });
-    }
-  };
-
-  // Expand notification and mark it as read.
-  const handleToggle = () => {
-    markReadIfNeeded();
-
-    if (!expanded) {
-      logNotificationDetails('EXPAND', item, buildResolved());
-    }
-
-    setExpanded((previous) => !previous);
-  };
-
-  // Open the driver's request details page.
-  const handleOpenRequest = () => {
-    markReadIfNeeded();
-    logNotificationDetails('OPEN_REQUEST', item, buildResolved());
-
-    if (typeof onNavigateRequest === 'function') {
-      onNavigateRequest(bookingId);
-    }
-  };
-
-  // Open the correct booking details page.
-  const handleOpenBooking = () => {
-    markReadIfNeeded();
-    logNotificationDetails('OPEN_BOOKING', item, buildResolved());
-
-    if (typeof onNavigateBooking === 'function') {
-      onNavigateBooking(bookingId, isPassenger);
-    }
-  };
 
   return (
-    <View style={[styles.card, isUnread && styles.cardUnread]}>
-      {/* Notification header */}
-      <View style={styles.cardHeader}>
-        <View style={[styles.iconBox, { backgroundColor: meta.tone.bg }]}>
-          <Icon name={meta.icon} size={22} color={meta.tone.fg} />
-        </View>
-
-        <View style={styles.headerInfo}>
-          <View style={styles.pillRow}>
-            <View style={[styles.pill, { backgroundColor: meta.tone.bg }]}>
-              <Text style={[styles.pillText, { color: meta.tone.fg }]}>
-                {meta.tag}
-              </Text>
-            </View>
-
-            {isUnread && (
-              <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>NEW</Text>
-              </View>
-            )}
+    <View style={styles.card}>
+      <LinearGradient
+        colors={[withAlpha(C.primary, primaryOpacity), C.surface, withAlpha(freshMobility.accent, accentOpacity)]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
+      <View style={[styles.eventIcon, { backgroundColor: icon.surface }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Icon name={icon.name} size={21} color={icon.color} accessible={false} />
+      </View>
+      <View style={styles.cardCopy}>
+        <Text accessibilityRole="header" style={styles.cardTitle}>{item.title}</Text>
+        {(timestamp || unread) && (
+          <View style={styles.metadata}>
+            {unread && <Text style={styles.unreadText}>Unread</Text>}
+            {timestamp ? <Text style={styles.time}>{timestamp}</Text> : null}
           </View>
+        )}
 
-          <Text style={styles.timeText}>
-            {timeAgo(item.createdAt)}
-          </Text>
+        {item.body ? <Text style={styles.body}>{item.body}</Text> : null}
+
+        {origin || destination ? (
+          <View style={styles.route}>
+            {origin ? (
+              <View style={styles.routeLine}>
+                <Icon name="circle-outline" size={15} color={C.primary} accessible={false} />
+                <Text style={styles.routeText}><Text style={styles.routeLabel}>From </Text>{origin}</Text>
+              </View>
+            ) : null}
+            {destination ? (
+              <View style={styles.routeLine}>
+                <Icon name="map-marker-outline" size={15} color={freshMobility.warningForeground} accessible={false} />
+                <Text style={styles.routeText}><Text style={styles.routeLabel}>To </Text>{destination}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        {bookingId && role ? (
+          <Action label={bookingAction} icon="chevron-right" prominent={isIncoming} onPress={openBooking} styles={styles} />
+        ) : unread ? (
+          <Action label="Mark as read" icon="check" onPress={() => onRead(item._id)} styles={styles} />
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
+// Match the icon and copy layout while notifications load.
+function NotificationLoading({ styles }) {
+  return (
+    <View style={styles.loading} accessibilityLabel="Loading notifications" accessibilityRole="progressbar" accessibilityState={{ busy: true }} accessible>
+      {[0, 1].map((id) => (
+        <View key={id} style={styles.card} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <SkelBox width={40} height={40} radius={R.sm} color={C.subtleSurface} />
+          <View style={styles.cardCopy}>
+            <SkelBox width="65%" height={16} color={C.subtleSurface} />
+            <SkelBox width="32%" height={12} color={C.subtleSurface} />
+            <SkelBox width="92%" height={14} color={C.subtleSurface} />
+            <SkelBox width="72%" height={14} color={C.subtleSurface} />
+          </View>
         </View>
+      ))}
+    </View>
+  );
+}
+
+// Display notifications and preserve their booking navigation and read actions.
+export default function NotificationScreen() {
+  const styles = useAppFonts() ? outfitStyles : systemStyles;
+  const { bottom } = useSafeAreaInsets();
+  const router = useRouter();
+  const { user } = useAuth();
+  const userId = user?.id ?? user?._id;
+  const isDriver = user?.role?.toLowerCase() === 'driver';
+  const [filter, setFilter] = useState('all');
+  const [markingAll, setMarkingAll] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const { notifications, unreadCount, loading, refreshing, error, refresh, markAsRead, markAllAsRead } = useNotifications();
+  const sections = getSections(notifications, filter);
+
+  const openBooking = useCallback((bookingId, role) => {
+    router.push({
+      pathname: role === 'PASSENGER'
+        ? '/(booking)/PassengerBookingDetailsScreen'
+        : '/(booking)/RequestDetailsScreen',
+      params: { bookingId: String(bookingId) },
+    });
+  }, [router]);
+
+  const readNotification = useCallback(async (id) => {
+    setActionError('');
+    try {
+      await markAsRead(id);
+    } catch {
+      setActionError('Could not mark the notification as read. Try again.');
+    }
+  }, [markAsRead]);
+
+  async function readAll() {
+    if (markingAll) return;
+    setMarkingAll(true);
+    setActionError('');
+    try {
+      await markAllAsRead();
+    } catch {
+      setActionError('Could not mark all notifications as read. Try again.');
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
+  const header = (
+    <View style={styles.header}>
+      <LinearGradient
+        colors={[withAlpha(C.primary, 0.16), C.surface]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.headerWash}
+      >
+        <View style={styles.titleRow}>
+          <View style={styles.headerIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Icon name="bell-outline" size={22} color={C.primary} accessible={false} />
+          </View>
+          <Text accessibilityRole="header" style={styles.title}>Notifications</Text>
+        </View>
+        <View style={styles.summary}>
+          <Text style={[styles.count, unreadCount > 0 && styles.activeCount]} accessibilityLiveRegion="polite">
+            {unreadCount} unread
+          </Text>
+          {unreadCount > 0 && (
+            <Action
+              label={markingAll ? 'Marking as read…' : 'Mark all as read'}
+              icon={markingAll ? undefined : 'check-all'}
+              disabled={markingAll}
+              busy={markingAll}
+              onPress={readAll}
+              styles={styles}
+            />
+          )}
+        </View>
+      </LinearGradient>
+
+      <View style={styles.filters} accessibilityRole="tablist">
+        {FILTERS.map(({ key, label }) => (
+          <Pressable
+            key={key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: filter === key }}
+            onPress={() => setFilter(key)}
+            style={({ pressed }) => [
+              styles.filterTab,
+              filter === key && (key === 'all' ? styles.selectedAllFilter : styles.selectedUnreadFilter),
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[
+              styles.filterText,
+              key === 'unread' && styles.unreadFilterText,
+              filter === key && (key === 'all' ? styles.selectedAllText : styles.selectedUnreadText),
+            ]}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
 
-      {/* Notification title */}
-      <Text style={[styles.cardTitle, isUnread && styles.cardTitleUnread]}>
-        {item.title}
-      </Text>
-
-      {/* Passenger copy: view only */}
-      {isPassengerViewOnly ? (
-        <View style={styles.readOnlyNote}>
-          <Icon
-            name="clock-outline"
-            size={14}
-            color={C.textSecondary}
-          />
-
-          <Text style={styles.readOnlyNoteText}>
-            Waiting for the driver to respond
-          </Text>
-        </View>
-      ) : null}
-
-      {/* Driver request shortcut (driver can act on it) */}
-      {canOpenRequest ? (
-        <PressScale
-          onPress={handleOpenRequest}
-          style={styles.actionBtn}
+      {isDriver && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/(booking)/IncomingRequestsScreen')}
+          style={({ pressed }) => [styles.incoming, pressed && styles.pressed]}
         >
-          <Icon
-            name="clipboard-text-outline"
-            size={18}
-            color={C.white}
-          />
-
-          <Text style={styles.actionBtnText}>
-            View request details
-          </Text>
-
-          <Icon name="chevron-right" size={18} color={C.white} />
-        </PressScale>
-      ) : null}
-
-      {/* Expand notification */}
-      <Pressable onPress={handleToggle} style={styles.seeMoreRow}>
-        <Text style={styles.seeMoreText}>
-          {expanded ? 'Show less' : 'See more'}
-        </Text>
-
-        <Icon
-          name={expanded ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={C.primary}
-        />
-      </Pressable>
-
-      {/* Expanded notification content */}
-      {expanded && (
-        <View style={styles.expandedSection}>
-          <Text style={styles.cardBody}>
-            {item.body}
-          </Text>
-
-          {/* Route details */}
-          {origin && destination && (
-            <View style={styles.routeBox}>
-              <View style={styles.routeHeader}>
-                <Icon
-                  name="map-marker-path"
-                  size={16}
-                  color={C.primary}
-                />
-
-                <Text style={styles.routeHeaderTitle}>
-                  Route Details
-                </Text>
-              </View>
-
-              <View style={styles.stopRow}>
-                <View style={styles.dotFrom} />
-
-                <Text style={styles.stopText} numberOfLines={1}>
-                  {origin}
-                </Text>
-              </View>
-
-              <View style={styles.timelineLine} />
-
-              <View style={styles.stopRow}>
-                <Icon
-                  name="map-marker"
-                  size={16}
-                  color={C.primary}
-                />
-
-                <Text style={styles.stopText} numberOfLines={1}>
-                  {destination}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* Role-specific booking navigation */}
-          {canOpenBooking ? (
-            <View style={styles.footerRow}>
-              <PressScale
-                onPress={handleOpenBooking}
-                style={styles.actionBtnOutline}
-              >
-                <Text style={styles.actionBtnOutlineText}>
-                  View Booking Details
-                </Text>
-
-                <Icon
-                  name="arrow-right"
-                  size={15}
-                  color={C.primary}
-                />
-              </PressScale>
-            </View>
-          ) : null}
+          <View style={styles.incomingIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Icon name="clipboard-list-outline" size={20} color={freshMobility.warningForeground} accessible={false} />
+          </View>
+          <Text style={styles.incomingLabel}>Incoming requests</Text>
+          <Icon name="chevron-right" size={20} color={C.primary} accessible={false} />
+        </Pressable>
+      )}
+      {actionError ? <Text style={styles.feedback} accessibilityRole="alert">{actionError}</Text> : null}
+      {error && sections.length > 0 && (
+        <View style={styles.feedbackRow}>
+          <Text style={styles.feedback} accessibilityRole="alert">Could not refresh notifications.</Text>
+          <Action label="Retry" onPress={refresh} disabled={refreshing} busy={refreshing} styles={styles} />
         </View>
       )}
     </View>
   );
-}
 
-const MemoNotificationCard = memo(NotificationCard);
-
-/* =======================================================
-   MAIN NOTIFICATION SCREEN
-======================================================= */
-
-export default function NotificationScreen() {
-  const insets = useSafeAreaInsets();
-  const router = useRouter();
-
-  // Existing authentication is retained.
-  const { user } = useAuth();
-
-  const userRole = normalizeRole(user?.role);
-
-  // The id field name may differ in your auth hook; adjust if needed.
-  const userId = user?._id ?? user?.id ?? user?.userId ?? null;
-
-  const [filterMode, setFilterMode] = useState('all');
-
-  const {
-    notifications,
-    unreadCount,
-    loading,
-    refreshing,
-    refresh,
-    markAsRead,
-    markAllAsRead,
-  } = useNotifications(12000);
-
-  /* =====================================================
-     FILTER NOTIFICATIONS
-  ===================================================== */
-
-  const displayedList = useMemo(() => {
-    if (filterMode === 'unread') {
-      return notifications.filter(
-        (notification) => !notification.readAt
-      );
-    }
-
-    return notifications;
-  }, [notifications, filterMode]);
-
-  /* =====================================================
-     NAVIGATION
-  ===================================================== */
-
-  // Navigate to ride details.
-  const handleNavigateRide = useCallback(
-    (rideId) => {
-      if (!rideId) {
-        console.warn('Cannot open ride: rideId is missing.');
-        return;
-      }
-
-      router.push({
-        pathname: '/ride-details',
-        params: {
-          rideId: String(rideId),
-        },
-      });
-    },
-    [router]
-  );
-
-  // Navigate to driver's request details (driver can accept / update).
-  const handleNavigateRequest = useCallback(
-    (bookingId) => {
-      if (!bookingId) {
-        console.warn('Cannot open request: bookingId is missing.');
-        return;
-      }
-
-      router.push({
-        pathname: '/(booking)/RequestDetailsScreen',
-        params: {
-          bookingId: String(bookingId),
-        },
-      });
-    },
-    [router]
-  );
-
-  // Navigate according to the role in this notification.
-  // Passenger -> view-only screen. Driver -> request screen.
-  const handleNavigateBooking = useCallback(
-    (bookingId, isPassenger) => {
-      if (!bookingId) {
-        console.warn('Cannot open booking: bookingId is missing.');
-        return;
-      }
-
-      router.push({
-        pathname: isPassenger
-          ? '/(booking)/PassengerBookingDetailsScreen'
-          : '/(booking)/RequestDetailsScreen',
-        params: {
-          bookingId: String(bookingId),
-        },
-      });
-    },
-    [router]
-  );
-
-  /* =====================================================
-     MARK ALL NOTIFICATIONS AS READ
-  ===================================================== */
-
-  const handleMarkAllAsRead = useCallback(async () => {
-    try {
-      await markAllAsRead();
-    } catch (err) {
-      console.error(
-        'Unable to mark all notifications as read:',
-        err.response?.data || err.message
-      );
-    }
-  }, [markAllAsRead]);
-
-  /* =====================================================
-     HEADER
-  ===================================================== */
-
-  const renderHeader = (
-    <View style={styles.header}>
-      <View style={styles.headerTopBar}>
-        <View style={styles.headerTitleRow}>
-          <Text style={styles.screenHeading}>
-            Notifications
-          </Text>
-
-          {unreadCount > 0 && (
-            <View style={styles.headerBadge}>
-              <Text style={styles.headerBadgeText}>
-                {unreadCount}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {unreadCount > 0 && (
-          <PressScale
-            onPress={handleMarkAllAsRead}
-            style={styles.markAllBtn}
-          >
-            <Icon name="check-all" size={16} color={C.primary} />
-
-            <Text style={styles.markAllText}>
-              Mark all read
-            </Text>
-          </PressScale>
-        )}
+  const empty = loading ? <NotificationLoading styles={styles} /> : (
+    <View style={styles.empty}>
+      <View style={[styles.emptyIcon, error && styles.emptyErrorIcon]}>
+        <Icon name={error ? 'alert-circle-outline' : 'bell-off-outline'} size={25} color={error ? C.danger : C.primary} accessible={false} />
       </View>
-
-      {/* Filter tabs */}
-      <View style={styles.tabsWrap}>
-        <Pressable
-          onPress={() => setFilterMode('all')}
-          style={[
-            styles.tab,
-            filterMode === 'all' && styles.tabActive,
-          ]}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              filterMode === 'all' && styles.tabTextActive,
-            ]}
-          >
-            All ({notifications.length})
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setFilterMode('unread')}
-          style={[
-            styles.tab,
-            filterMode === 'unread' && styles.tabActive,
-          ]}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              filterMode === 'unread' && styles.tabTextActive,
-            ]}
-          >
-            Unread ({unreadCount})
-          </Text>
-        </Pressable>
-      </View>
+      <Text accessibilityRole="header" style={styles.emptyTitle}>
+        {error ? 'Could not load notifications' : filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
+      </Text>
+      {error || filter === 'all' ? (
+        <Text style={styles.emptyBody}>
+          {error ? 'Check your connection and try again.' : 'Booking and ride updates will appear here.'}
+        </Text>
+      ) : null}
+      {error ? <Action label="Retry" onPress={refresh} centered disabled={refreshing} busy={refreshing} styles={styles} /> : null}
     </View>
   );
 
-  /* =====================================================
-     SCREEN UI
-  ===================================================== */
-
   return (
-    <LinearGradient
-      colors={[C.background, C.gradientEnd]}
-      style={styles.container}
-    >
-      {/* Background decoration */}
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
-
-      <SafeAreaView style={styles.container}>
-        <FlatList
-          data={displayedList}
-          keyExtractor={(item) => item._id}
-          renderItem={({ item }) => (
-            <MemoNotificationCard
-              item={item}
-              userRole={userRole}
-              userId={userId}
-              onMarkAsRead={markAsRead}
-              onNavigateDetails={handleNavigateRide}
-              onNavigateRequest={handleNavigateRequest}
-              onNavigateBooking={handleNavigateBooking}
-            />
-          )}
-          ListHeaderComponent={renderHeader}
-          contentContainerStyle={[
-            styles.listContent,
-            {
-              paddingBottom: insets.bottom + 110,
-            },
-          ]}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={refresh}
-              tintColor={C.primary}
-              colors={[C.primary]}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            loading ? (
-              <ActivityIndicator
-                size="large"
-                color={C.primary}
-                style={{
-                  marginTop: 40,
-                }}
-              />
-            ) : (
-              <View style={styles.emptyWrap}>
-                <View style={styles.emptyIconCircle}>
-                  <Icon
-                    name="bell-off-outline"
-                    size={40}
-                    color={C.primary}
-                  />
-                </View>
-
-                <Text style={styles.emptyHeading}>
-                  No notifications
-                </Text>
-
-                <Text style={styles.emptySubheading}>
-                  You're all caught up! You'll receive updates here
-                  when rides are published or booked.
-                </Text>
-              </View>
-            )
-          }
-        />
-      </SafeAreaView>
-    </LinearGradient>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <BackgroundCircles />
+      <SectionList
+        style={styles.list}
+        sections={sections}
+        keyExtractor={(item) => item._id}
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" style={styles.sectionTitle}>{section.title}</Text>
+        )}
+        renderItem={({ item, section }) => (
+          <NotificationCard
+            item={item}
+            isToday={section.key === 'today'}
+            userId={userId}
+            onRead={readNotification}
+            onOpenBooking={openBooking}
+            styles={styles}
+          />
+        )}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom + 106 }]}
+        stickySectionHeadersEnabled={false}
+        refreshing={refreshing}
+        onRefresh={refresh}
+      />
+    </SafeAreaView>
   );
 }
 
-/* =======================================================
-   STYLES
-======================================================= */
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+const notificationStyles = {
+  screen: { flex: 1, backgroundColor: C.surface },
+  list: { flex: 1 },
+  content: { alignSelf: 'center', width: '100%', maxWidth: MAX_W, paddingHorizontal: SP.lg },
+  header: { paddingTop: SP.md, gap: SP.md },
+  headerWash: { backgroundColor: C.surface, borderRadius: R.md, padding: SP.lg, gap: SP.xs },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: SP.md },
+  headerIcon: {
+    width: 40, height: 40, borderRadius: 20, backgroundColor: C.surface,
+    alignItems: 'center', justifyContent: 'center',
   },
-
-  glowA: {
-    position: 'absolute',
-    top: -80,
-    right: -70,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: withAlpha(C.accent, 0.25),
+  title: { flex: 1, fontSize: 28, fontWeight: '800', color: C.textPrimary },
+  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: SP.xs },
+  count: { color: C.textSecondary, fontSize: 16, fontWeight: '700', flexShrink: 1, paddingVertical: SP.sm },
+  activeCount: { color: freshMobility.warningForeground },
+  filters: { flexDirection: 'row', gap: SP.sm, backgroundColor: C.surface, borderRadius: R.md },
+  filterTab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm, backgroundColor: C.secondary },
+  selectedAllFilter: { backgroundColor: C.primary },
+  selectedUnreadFilter: { backgroundColor: freshMobility.accent },
+  filterText: { color: C.textPrimary, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  unreadFilterText: { color: freshMobility.warningForeground },
+  selectedAllText: { color: C.surface, fontWeight: '800' },
+  selectedUnreadText: { color: C.textPrimary, fontWeight: '800' },
+  incoming: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: SP.md, paddingHorizontal: SP.md, paddingVertical: SP.sm, borderRadius: R.sm, backgroundColor: C.surface },
+  incomingIcon: {
+    width: 34, height: 34, borderRadius: 17, backgroundColor: freshMobility.warningSurface,
+    alignItems: 'center', justifyContent: 'center',
   },
-
-  glowB: {
-    position: 'absolute',
-    top: 300,
-    left: -90,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: withAlpha(C.primary, 0.08),
+  incomingLabel: { flex: 1, color: freshMobility.warningForeground, fontSize: 17, fontWeight: '700' },
+  sectionTitle: {
+    alignSelf: 'flex-start', marginTop: SP.lg, marginBottom: SP.sm, borderRadius: SP.sm,
+    paddingHorizontal: SP.md, paddingVertical: SP.xs, backgroundColor: C.surface,
+    fontSize: 20, fontWeight: '800', color: C.textPrimary,
   },
-
-  listContent: {
-    width: '100%',
-    maxWidth: MAX_W,
-    alignSelf: 'center',
-    paddingHorizontal: SP.lg,
-    paddingTop: SP.lg,
-  },
-
-  /* Header */
-  header: {
-    marginBottom: SP.lg,
-  },
-
-  headerTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  screenHeading: {
-    fontSize: 23,
-    fontWeight: '800',
-    color: C.secondary,
-  },
-
-  headerBadge: {
-    minWidth: 28,
-    height: 28,
-    borderRadius: 14,
-    paddingHorizontal: SP.sm,
-    backgroundColor: C.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: SP.sm,
-  },
-
-  headerBadgeText: {
-    color: C.white,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-
-  markAllBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.tint,
-    borderRadius: R.pill,
-    paddingHorizontal: SP.md,
-    height: 34,
-  },
-
-  markAllText: {
-    color: C.primary,
-    fontSize: 13,
-    fontWeight: '800',
-    marginLeft: SP.xs,
-  },
-
-  tabsWrap: {
-    flexDirection: 'row',
-    backgroundColor: C.surface,
-    borderRadius: R.pill,
-    padding: SP.xs,
-    marginTop: SP.lg,
-    borderWidth: 1,
-    borderColor: C.borderSubtle,
-  },
-
-  tab: {
-    flex: 1,
-    height: 38,
-    borderRadius: R.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  tabActive: {
-    backgroundColor: C.primary,
-  },
-
-  tabText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: C.textSecondary,
-  },
-
-  tabTextActive: {
-    color: C.white,
-  },
-
-  /* Card */
   card: {
-    backgroundColor: C.surface,
-    borderRadius: R.xl,
-    padding: SP.lg,
-    marginBottom: SP.md,
-    borderWidth: 1,
-    borderColor: C.borderSubtle,
-    ...SHADOW,
+    flexDirection: 'row', alignItems: 'flex-start', gap: SP.md, borderRadius: R.md,
+    backgroundColor: C.surface, padding: SP.md, marginBottom: SP.sm, overflow: 'hidden',
   },
+  eventIcon: { width: 40, height: 40, borderRadius: 20, justifyContent: 'center', alignItems: 'center' },
+  cardCopy: { flex: 1, minWidth: 0, gap: SP.xs },
+  cardTitle: { color: C.textPrimary, fontSize: 19, fontWeight: '800' },
+  metadata: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: SP.sm, rowGap: SP.xs },
+  time: { color: C.textSecondary, fontSize: 14 },
+  unreadText: { color: C.textPrimary, backgroundColor: freshMobility.accent, fontSize: 13, fontWeight: '700', flexShrink: 1, borderRadius: 6, paddingHorizontal: SP.sm, paddingVertical: 2 },
+  body: { fontSize: 16, color: C.textSecondary },
+  route: { gap: SP.xs, marginTop: SP.xs },
+  routeLine: { flexDirection: 'row', alignItems: 'flex-start', gap: SP.sm },
+  routeText: { flex: 1, minWidth: 0, color: C.textPrimary, fontSize: 15 },
+  routeLabel: { color: C.textSecondary, fontWeight: '700' },
+  action: { minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm },
+  centeredAction: { alignSelf: 'center' },
+  primaryAction: { minHeight: 48, backgroundColor: C.primary, paddingHorizontal: SP.md },
+  prominentLabel: { color: C.surface },
+  actionLabel: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: freshMobility.warningForeground },
+  pressed: { opacity: 0.75 },
+  disabled: { opacity: 0.65 },
+  loading: { marginTop: SP.lg },
+  empty: {
+    alignItems: 'center', marginTop: SP.lg, paddingHorizontal: SP.lg, paddingVertical: SP.xl, gap: SP.sm,
+    backgroundColor: C.surface, borderRadius: R.md,
+  },
+  emptyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.subtleSurface, alignItems: 'center', justifyContent: 'center', marginBottom: SP.sm },
+  emptyErrorIcon: { backgroundColor: C.dangerSurface },
+  emptyTitle: { fontSize: 20, fontWeight: '800', textAlign: 'center', color: C.textPrimary },
+  emptyBody: { fontSize: 16, textAlign: 'center', color: C.textSecondary },
+  feedbackRow: { alignItems: 'flex-start', gap: SP.xs, backgroundColor: C.surface, borderRadius: R.sm },
+  feedback: { color: C.textPrimary, backgroundColor: C.dangerSurface, borderRadius: R.sm, padding: SP.md, fontSize: 16 },
+};
 
-  cardUnread: {
-    borderColor: C.primary,
-    borderWidth: 1.5,
-  },
-
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: R.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: SP.md,
-  },
-
-  headerInfo: {
-    flex: 1,
-  },
-
-  pillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  pill: {
-    paddingHorizontal: SP.md,
-    height: 26,
-    borderRadius: R.pill,
-    justifyContent: 'center',
-    marginRight: SP.sm,
-  },
-
-  pillText: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-
-  newBadge: {
-    backgroundColor: C.primary,
-    borderRadius: R.pill,
-    paddingHorizontal: SP.sm,
-    height: 20,
-    justifyContent: 'center',
-  },
-
-  newBadgeText: {
-    color: C.white,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-
-  timeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: C.textMuted,
-    marginTop: SP.xs,
-  },
-
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: C.text,
-    marginTop: SP.md,
-  },
-
-  cardTitleUnread: {
-    fontWeight: '800',
-  },
-
-  /* Passenger view-only note */
-  readOnlyNote: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: SP.sm,
-  },
-
-  readOnlyNoteText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: C.textSecondary,
-    marginLeft: SP.xs,
-  },
-
-  /* Buttons */
-  actionBtn: {
-    marginTop: SP.md,
-    height: 46,
-    borderRadius: R.md,
-    backgroundColor: C.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  actionBtnText: {
-    color: C.white,
-    fontSize: 15,
-    fontWeight: '800',
-    marginHorizontal: SP.sm,
-  },
-
-  actionBtnOutline: {
-    height: 44,
-    borderRadius: R.md,
-    borderWidth: 1.5,
-    borderColor: C.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  actionBtnOutlineText: {
-    color: C.primary,
-    fontSize: 14,
-    fontWeight: '800',
-    marginRight: SP.sm,
-  },
-
-  seeMoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginTop: SP.md,
-  },
-
-  seeMoreText: {
-    color: C.primary,
-    fontSize: 13,
-    fontWeight: '800',
-    marginRight: SP.xs,
-  },
-
-  /* Expanded */
-  expandedSection: {
-    marginTop: SP.md,
-    paddingTop: SP.md,
-    borderTopWidth: 1,
-    borderTopColor: C.borderSubtle,
-  },
-
-  cardBody: {
-    fontSize: 14,
-    color: C.textSecondary,
-    lineHeight: 20,
-  },
-
-  routeBox: {
-    marginTop: SP.md,
-    backgroundColor: C.background,
-    borderRadius: R.md,
-    padding: SP.md,
-  },
-
-  routeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: SP.sm,
-  },
-
-  routeHeaderTitle: {
-    color: C.secondary,
-    fontSize: 13,
-    fontWeight: '800',
-    marginLeft: SP.sm,
-  },
-
-  stopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 22,
-  },
-
-  dotFrom: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 3,
-    borderColor: C.primary,
-    backgroundColor: C.surface,
-    marginHorizontal: 2,
-  },
-
-  stopText: {
-    flex: 1,
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '700',
-    marginLeft: SP.sm,
-  },
-
-  timelineLine: {
-    width: 2,
-    height: 14,
-    backgroundColor: C.line,
-    marginLeft: 7,
-    marginVertical: 2,
-  },
-
-  footerRow: {
-    marginTop: SP.md,
-  },
-
-  /* Empty */
-  emptyWrap: {
-    alignItems: 'center',
-    paddingHorizontal: SP.xxl,
-    paddingTop: 48,
-  },
-
-  emptyIconCircle: {
-    width: 84,
-    height: 84,
-    borderRadius: 42,
-    backgroundColor: C.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  emptyHeading: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: C.secondary,
-    marginTop: SP.lg,
-  },
-
-  emptySubheading: {
-    fontSize: 14,
-    color: C.textSecondary,
-    textAlign: 'center',
-    marginTop: SP.sm,
-  },
-});
+const systemStyles = StyleSheet.create(notificationStyles);
+const outfitStyles = StyleSheet.create(withFont(notificationStyles));

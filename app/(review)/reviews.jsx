@@ -33,7 +33,7 @@ import {
   WarningBanner,
 } from '../../components/review/reviewUi';
 import { firstName } from '../../utils/reviewFormat';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 const TABS = [
   { key: 'received', label: 'Received', icon: 'inbox-arrow-down-outline' },

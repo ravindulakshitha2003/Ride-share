@@ -4,65 +4,67 @@
 export const colors = {
   // --- 1. Core Brand Colors ---
   // Main brand color (Indigo): used for primary buttons, links and active highlights
-  primary: '#5B4BDB',
+  primary: '#203B60',
 
   // Darker indigo: used for headings, headers and pressed button states
-  secondary: '#312E81',
+  secondary: '#203B60',
 
   // Light pink/violet: used sparingly for small accents and decorations
-  accent: '#F0ABFC',
+  accent: '#E88D72',
+  accentSoft: '#FBE5DD',
+  accentDark: '#A8503A',
 
   // --- 2. Canvas & Surfaces ---
   // Very light lavender: used as the background of screens
-  background: '#F8F7FF',
+  background: '#F5F3EE',
 
   // Pure white: used for card backgrounds and text on primary buttons
   surface: '#FFFFFF',
   white: '#FFFFFF',
 
   // Soft lavender-grey: used for input field borders and divider lines
-  border: '#D9D6F5',
-  borderSubtle: '#E4E1F5',
-  line: '#CFC9F5',
+  border: '#DAD6CC',
+  borderSubtle: '#E8E4DB',
+  line: '#D9D4C8',
 
   // Soft tints for chips, pills and background gradients
-  tint: '#EEEBFF',
-  gradientEnd: '#E9E4FF',
+  tint: '#E6EBF3',
+  gradientEnd: '#ECE8DF',
   lightPurple: '#ECEAFF',
   lightPink: '#FBE9FF',
 
   // --- 3. Typography ---
   // Dark purple-grey: used for normal body text (softer than pure black)
-  text: '#24213B',
+  text: '#1B2430',
 
   // Muted grey: used for secondary text, hints, placeholders, and timestamps
-  textMuted: '#6B7280',
-  textSecondary: '#77738F',
+  textMuted: '#8A93A0',
+  textSecondary: '#5B6676',
   muted: '#77738F',
 
   // --- 4. Semantic Feedback (Toasts, Badges, Status Alerts) ---
   // Success (Green)
-  success: '#16A34A',
-  successSoft: '#E8F7EE',
+  success: '#2F7D5B',
+  successSoft: '#E3F1EA',
 
   // Warning (Amber)
-  warning: '#D97706',
-  warningSoft: '#FEF3C7',
-  amber: '#B45309',
+  warning: '#B7791F',
+  warningSoft: '#FBF0DC',
+  amber: '#B7791F',
 
   // Error / Danger (Red)
   error: '#DC2626',
   errorSoft: '#FEF2F2',
-  danger: '#DC2626',
-  dangerSoft: '#FEF2F2',
+  danger: '#C0392B',
+  dangerSoft: '#FBE4E0',
 
   // Information (Blue)
-  info: '#2563EB',
-  infoSoft: '#EFF6FF',
+  info: '#2F5D9E',
+  infoSoft: '#E3ECF8',
 
   // --- 5. Interactive & Utility ---
   star: '#F59E0B',
-  greySoft: '#F1F0F7',
+  greySoft: '#ECEBE7',
   grey: '#6B7280',
   disabled: '#D1D5DB',
   disabledText: '#9CA3AF',
@@ -71,6 +73,81 @@ black: '#000000',
 surfaceMuted: '#FBFBFE',
 successText: '#166534',
 warningText: '#B45309',
+};
+
+// Keep the original place input colors for screens using its default appearance.
+export const legacyPlaceInputColors = {
+  blue: '#1F6FEB',
+  placeholder: '#9AA7B4',
+  border: '#E3E9EF',
+  muted: '#6B7B8C',
+  text: '#12263A',
+  success: '#1F9D63',
+  control: '#F1F5F9',
+  divider: '#EEF2F6',
+};
+
+// Fresh Mobility is opt-in while legacy screens migrate to the approved palette.
+const freshMobilityMint = '#f4f4f4';
+
+export const freshMobility = {
+  primary: '#167D8D',
+  accent: '#FFB45B',
+  secondary: freshMobilityMint,
+  searchAction: freshMobilityMint,
+  background: '#F5FAF9',
+  surface: colors.white,
+  textPrimary: '#202D32',
+  textSecondary: '#52636A',
+  subtleSurface: '#EAF3F1',
+  border: '#ffffff',
+  success: '#16835D',
+  danger: '#DC3545',
+  warning: '#FFB45B',
+  disabled: '#CBD5D8',
+  successSurface: freshMobilityMint,
+  warningSurface: '#FFF0D8',
+  dangerSurface: '#FDE9E7',
+  warningForeground: '#844C13',
+  successForeground: colors.successText,
+  dangerForeground: colors.danger,
+};
+
+// White dashboard surfaces and semantic feedback, shared by the connected ride flows.
+export const dashboardColors = {
+  ...colors,
+  ...freshMobility,
+  primaryDark: '#0F4F6E',
+  background: colors.white,
+  gradientEnd: colors.white,
+  secondary: freshMobility.secondary,
+  accent: freshMobility.secondary,
+  border: '#E3E8E7',
+  borderSubtle: '#E3E8E7',
+  line: '#D5DDDB',
+  text: freshMobility.textPrimary,
+  textMuted: freshMobility.textSecondary,
+  tint: freshMobility.subtleSurface,
+  grey: freshMobility.textSecondary,
+  greySoft: freshMobility.secondary,
+  warning: freshMobility.textSecondary,
+  warningForeground: freshMobility.textSecondary,
+  warningSurface: freshMobility.secondary,
+  warningSoft: freshMobility.secondary,
+  amber: freshMobility.textSecondary,
+  successSurface: '#D9F4EB',
+  successSoft: '#D9F4EB',
+  success: freshMobility.successForeground,
+  danger: freshMobility.dangerForeground,
+  dangerSoft: freshMobility.dangerSurface,
+  error: freshMobility.dangerForeground,
+  info: freshMobility.primary,
+  infoSoft: freshMobility.subtleSurface,
+  lightPink: freshMobility.secondary,
+  star: freshMobility.primary,
+  disabledText: freshMobility.textSecondary,
+  green: freshMobility.successForeground,
+  lightBlue: freshMobility.subtleSurface,
 };
 
 export default colors;

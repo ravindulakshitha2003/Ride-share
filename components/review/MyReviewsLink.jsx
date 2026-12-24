@@ -8,7 +8,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { PressScale, R, SHADOW, SP } from './reviewUi';
 
 export default function MyReviewsLink({ style }) {
@@ -55,6 +55,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: SP.md,
   },
-  title: { fontSize: 16, fontWeight: '800', color: C.secondary },
+  title: { fontSize: 16, fontWeight: '800', color: C.textPrimary },
   sub: { fontSize: 13, color: C.textSecondary, marginTop: 2 },
 });

@@ -1,9 +1,11 @@
+import TripVerificationCard from '../../components/booking/TripVerificationCard';
 // app/(booking)/RequestDetailsScreen.jsx
 
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
 
@@ -23,29 +25,29 @@ import {
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 
-import StatusBadge, { STATUS_STYLE } from '../../components/booking/StatusBadge';
+import StatusBadge, { FRESH_STATUS_STYLE as STATUS_STYLE } from '../../components/booking/StatusBadge';
 import {
   MAX_W,
   PressScale,
   R,
   ShimmerCard,
-  SHADOW,
   SkelBox,
   SP,
   withAlpha,
 } from '../../components/booking/bookingUi';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C, freshMobility } from '../../theme/colors';
+import { BackgroundCircles, useAppFonts, withFont } from '../../components/ride/rideDesign';
 import ReasonModal from '../../components/booking/ReasonModal';
 import RateTripBar from '../../components/review/RateTripBar';
 
 import {
   acceptRequest,
-  cancelBookingAsDriver,
-  completeBooking,
+  cancelBooking,
+
   getRequestDetails,
   rejectRequest,
 } from '../../api/bookingApi';
@@ -57,10 +59,16 @@ import {
   formatDuration,
 } from '../../utils/bookingFormat';
 
+// Keep missing timestamps readable without inventing a date.
+function requestTimestamp(value) {
+  return value && Number.isFinite(new Date(value).getTime()) ? formatDateTime(value) : 'Time unavailable';
+}
+
 export default function RequestDetailsScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  const styles = useAppFonts() ? outfitStyles : systemStyles;
 
   const params = useLocalSearchParams();
 
@@ -73,8 +81,8 @@ export default function RequestDetailsScreen() {
       headerShown: true,
       title: 'Request Details',
       headerStyle: { backgroundColor: C.background },
-      headerTintColor: C.secondary,
-      headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+      headerTintColor: C.textPrimary,
+      headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
       headerShadowVisible: false,
     });
   }, [navigation]);
@@ -83,6 +91,7 @@ export default function RequestDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busyAction, setBusyAction] = useState(null);
+  const actionInFlight = useRef(false);
   const [reasonFor, setReasonFor] = useState(null);
 
   // Return to the incoming requests screen.
@@ -109,7 +118,6 @@ export default function RequestDetailsScreen() {
       setError(null);
 
       const data = await getRequestDetails(bookingId);
-      console.log(data);
 
       if (!data) {
         throw new Error('Booking details were not returned by the server.');
@@ -138,6 +146,8 @@ export default function RequestDetailsScreen() {
     successMessage,
     returnToList = false
   ) {
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusyAction(action);
 
     try {
@@ -151,9 +161,10 @@ export default function RequestDetailsScreen() {
 
       setReasonFor(null);
 
+      const successTitle = { ACCEPT: 'Request accepted', REJECT: 'Request rejected', CANCEL: 'Booking cancelled' }[action] || 'Done';
       if (returnToList) {
         Alert.alert(
-          'Done',
+          successTitle,
           successMessage,
           [
             {
@@ -163,7 +174,7 @@ export default function RequestDetailsScreen() {
           ]
         );
       } else {
-        Alert.alert('Done', successMessage);
+        Alert.alert(successTitle, successMessage);
       }
     } catch (err) {
       console.error(`${action} failed:`, err);
@@ -171,15 +182,10 @@ export default function RequestDetailsScreen() {
       setReasonFor(null);
 
       if (err.status === 409) {
+        await load();
         Alert.alert(
-          'Request already changed',
+          'Could not update request',
           err.message || 'This booking has already been updated.',
-          [
-            {
-              text: 'OK',
-              onPress: load,
-            },
-          ]
         );
       } else {
         Alert.alert(
@@ -188,6 +194,7 @@ export default function RequestDetailsScreen() {
         );
       }
     } finally {
+      actionInFlight.current = false;
       setBusyAction(null);
     }
   }
@@ -197,26 +204,8 @@ export default function RequestDetailsScreen() {
   // ---------------------------------------------------------------------------
 
   function handleAccept() {
-    Alert.alert(
-      'Accept this request?',
-      `${booking.requestedSeats} seat(s) will be reserved for this passenger.`,
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Accept',
-          onPress: () =>
-            runAction(
-              'ACCEPT',
-              () => acceptRequest(bookingId),
-              'Request accepted. The passenger will be notified.',
-              true
-            ),
-        },
-      ]
-    );
+    if (actionInFlight.current || !booking?.allowedActions?.includes('ACCEPT')) return;
+    setReasonFor('ACCEPT');
   }
 
   // ---------------------------------------------------------------------------
@@ -224,6 +213,11 @@ export default function RequestDetailsScreen() {
   // ---------------------------------------------------------------------------
 
   function handleReasonConfirm(reason) {
+    if (!booking?.allowedActions?.includes(reasonFor) || actionInFlight.current) return;
+    if (reasonFor === 'ACCEPT') {
+      runAction('ACCEPT', () => acceptRequest(bookingId), 'The passenger will be notified.', true);
+    }
+
     if (reasonFor === 'REJECT') {
       runAction(
         'REJECT',
@@ -236,7 +230,7 @@ export default function RequestDetailsScreen() {
     if (reasonFor === 'CANCEL') {
       runAction(
         'CANCEL',
-        () => cancelBookingAsDriver(bookingId, reason),
+        () => cancelBooking(bookingId, reason),
         'Booking cancelled.',
         true
       );
@@ -247,28 +241,6 @@ export default function RequestDetailsScreen() {
   // Complete trip
   // ---------------------------------------------------------------------------
 
-  function handleComplete() {
-    Alert.alert(
-      'Mark trip as completed?',
-      'Do this after dropping off the passenger.',
-      [
-        {
-          text: 'Not yet',
-          style: 'cancel',
-        },
-        {
-          text: 'Complete',
-          onPress: () =>
-            runAction(
-              'COMPLETE',
-              () => completeBooking(bookingId),
-              'Trip marked as completed.',
-              false
-            ),
-        },
-      ]
-    );
-  }
 
   // ---------------------------------------------------------------------------
   // Open Google Maps
@@ -307,16 +279,16 @@ export default function RequestDetailsScreen() {
 
   if (loading) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-        <View pointerEvents="none" style={styles.glowA} />
+      <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+        <BackgroundCircles />
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.loadingBanner}>
             <Icon name="progress-clock" size={18} color={C.primary} />
             <Text style={styles.loadingBannerText}>Loading request details...</Text>
           </View>
-          <DetailsSkeleton />
+          <DetailsSkeleton styles={styles} />
         </ScrollView>
-      </LinearGradient>
+      </SafeAreaView>
     );
   }
 
@@ -326,36 +298,38 @@ export default function RequestDetailsScreen() {
 
   if (error || !booking) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-        <View pointerEvents="none" style={styles.glowA} />
+      <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
+        <BackgroundCircles />
         <View style={styles.center}>
-          <View style={styles.stateIcon}>
-            <Icon name="alert-circle-outline" size={34} color={C.danger} />
+          <View style={styles.statePanel}>
+            <View style={styles.stateIcon}>
+              <Icon name="alert-circle-outline" size={34} color={C.danger} />
+            </View>
+
+            <Text style={styles.errorTitle} accessibilityRole="header">Couldn't load this request</Text>
+
+            <Text style={styles.stateMessage}>
+              {error || 'Booking details are unavailable.'}
+            </Text>
+
+            <PressScale
+              style={styles.darkBtn}
+              label="Try again"
+              onPress={() => {
+                setLoading(true);
+                load();
+              }}
+            >
+              <Icon name="refresh" size={18} color={C.white} />
+              <Text style={styles.darkBtnText}>Try again</Text>
+            </PressScale>
+
+            <Pressable style={styles.backButton} onPress={goBackToList} accessibilityRole="button">
+              <Text style={styles.backButtonText}>Back to requests</Text>
+            </Pressable>
           </View>
-
-          <Text style={styles.errorTitle}>Couldn't load this request</Text>
-
-          <Text style={styles.stateMessage}>
-            {error || 'Booking details are unavailable.'}
-          </Text>
-
-          <PressScale
-            style={styles.darkBtn}
-            label="Try again"
-            onPress={() => {
-              setLoading(true);
-              load();
-            }}
-          >
-            <Icon name="refresh" size={18} color={C.white} />
-            <Text style={styles.darkBtnText}>Try again</Text>
-          </PressScale>
-
-          <Pressable style={styles.backButton} onPress={goBackToList}>
-            <Text style={styles.backButtonText}>Back to requests</Text>
-          </Pressable>
         </View>
-      </LinearGradient>
+      </SafeAreaView>
     );
   }
 
@@ -375,6 +349,9 @@ export default function RequestDetailsScreen() {
 
   const can = (action) => allowedActions.includes(action);
   const isBusy = busyAction !== null;
+  const hasDecisionActions = can('ACCEPT') || can('REJECT') || can('CANCEL');
+  const hasRatingAction = booking.status === 'COMPLETED' && (booking.bookingId ?? bookingId) && booking.passengerId && booking.driverId;
+  const hasFooter = hasDecisionActions || hasRatingAction;
 
   const passengerShortId = booking.passengerId
     ? String(booking.passengerId).slice(-6).toUpperCase()
@@ -392,23 +369,26 @@ export default function RequestDetailsScreen() {
   // ---------------------------------------------------------------------------
 
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
-
+    <SafeAreaView style={styles.screen} edges={['left', 'right']}>
+      <BackgroundCircles />
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: SP.lg + (hasFooter ? 0 : insets.bottom) }]}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {can('COMPLETE') && <TripVerificationCard key={bookingId} bookingId={bookingId} driver disabled={isBusy} onRefresh={load} onCompleted={setBooking} />}
         {/* Booking summary */}
-        <View style={styles.card}>
+        <LinearGradient
+          colors={[withAlpha(C.primary, 0.17), C.surface, withAlpha(freshMobility.accent, 0.25)]}
+          start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}
+        >
           <View style={styles.rowBetween}>
-            <StatusBadge status={booking.status} />
+            <StatusBadge appearance="freshMobility" status={booking.status} label={booking.status === 'CONFIRMED' ? 'Accepted' : undefined} outlined />
 
             <View style={styles.inlineRow}>
               <Icon name="calendar-clock-outline" size={14} color={C.textMuted} />
               <Text style={[styles.muted, { marginLeft: 4 }]}>
-                {formatDateTime(booking.createdAt)}
+                {requestTimestamp(booking.createdAt)}
               </Text>
             </View>
           </View>
@@ -416,10 +396,10 @@ export default function RequestDetailsScreen() {
           {/* Passenger */}
           <View style={styles.passengerRow}>
             <View style={styles.avatar}>
-              <Icon name="account" size={22} color={C.white} />
+              <Icon name="account-outline" size={25} color={C.primary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.passengerTitle}>Passenger</Text>
+              <Text style={styles.passengerTitle}>{booking.passengerName || booking.passenger?.name || 'Passenger'}</Text>
               <Text style={styles.muted} numberOfLines={1}>
                 {passengerShortId
                   ? `ID ending ${passengerShortId}`
@@ -431,26 +411,29 @@ export default function RequestDetailsScreen() {
           <View style={styles.statsRow}>
             <Stat
               icon="seat-passenger"
-              tint={C.tint}
-              color={C.primary}
+              tint={freshMobility.warningSurface}
+              color={freshMobility.warningForeground}
               label="Seats"
-              value={String(booking.requestedSeats ?? 0)}
+              value={booking.requestedSeats == null ? '—' : String(booking.requestedSeats)}
+              styles={styles}
             />
 
             <Stat
               icon="map-marker-distance"
-              tint={C.warningSoft}
-              color={C.amber}
+              tint={C.surface}
+              color={C.primary}
               label="Extra distance"
-              value={formatDistance(detour.extraDistanceM || 0)}
+              value={formatDistance(detour.extraDistanceM)}
+              styles={styles}
             />
 
             <Stat
               icon="timer-sand"
-              tint={C.lightPink}
-              color={C.secondary}
+              tint={C.surface}
+              color={C.primary}
               label="Extra time"
-              value={formatDuration(detour.extraDurationSeconds || 0)}
+              value={detour.extraDurationSeconds == null ? '—' : formatDuration(detour.extraDurationSeconds)}
+              styles={styles}
             />
           </View>
 
@@ -463,29 +446,26 @@ export default function RequestDetailsScreen() {
               </View>
             </View>
           ) : null}
-        </View>
+        </LinearGradient>
 
         {/* Pickup and drop-off */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Route</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Route</Text>
 
-          <View style={styles.timeline}>
-            <View style={styles.rail} />
-
+          <LinearGradient colors={[withAlpha(freshMobility.accent, 0.18), C.surface]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={styles.timeline}>
             <PointRow
               kind="pickup"
               title="Pickup"
               point={booking.pickup}
+              styles={styles}
             />
-
-            <View style={{ height: SP.xl }} />
-
             <PointRow
               kind="dropoff"
               title="Drop-off"
               point={booking.dropoff}
+              styles={styles}
             />
-          </View>
+          </LinearGradient>
 
           {journeyDiffers ? (
             <View style={styles.journeyBox}>
@@ -496,39 +476,39 @@ export default function RequestDetailsScreen() {
             </View>
           ) : null}
 
-          <Pressable style={styles.outlineBtn} onPress={openInMaps}>
-            <Icon name="google-maps" size={18} color={C.primary} />
+          <Pressable style={styles.outlineBtn} onPress={openInMaps} accessibilityRole="button">
+            <Icon name="google-maps" size={20} color={C.surface} />
             <Text style={styles.outlineBtnText}>Open route in Maps</Text>
           </Pressable>
         </View>
 
         {/* Rejection reason */}
         {booking.rejectReason ? (
-          <View style={[styles.card, styles.reasonCard, { backgroundColor: C.dangerSoft }]}>
-            <Icon name="close-circle-outline" size={22} color={C.danger} />
+          <View style={[styles.card, styles.reasonCard]}>
+            <Icon name="close-circle" size={24} color={C.danger} />
             <View style={{ flex: 1, marginLeft: SP.md }}>
-              <Text style={[styles.label, { color: C.danger }]}>Reject reason</Text>
-              <Text style={styles.value}>{booking.rejectReason}</Text>
+              <Text style={[styles.label, styles.reasonText]}>Rejection reason</Text>
+              <Text style={[styles.value, styles.reasonText]}>{booking.rejectReason}</Text>
             </View>
           </View>
         ) : null}
 
         {/* Cancellation reason */}
         {booking.cancelReason ? (
-          <View style={[styles.card, styles.reasonCard, { backgroundColor: C.greySoft }]}>
-            <Icon name="cancel" size={22} color={C.grey} />
+          <View style={[styles.card, styles.reasonCard]}>
+            <Icon name="cancel" size={24} color={C.danger} />
             <View style={{ flex: 1, marginLeft: SP.md }}>
-              <Text style={styles.label}>
+              <Text style={[styles.label, styles.reasonText]}>
                 Cancelled by {booking.cancelledBy?.toLowerCase() || 'user'}
               </Text>
-              <Text style={styles.value}>{booking.cancelReason}</Text>
+              <Text style={[styles.value, styles.reasonText]}>{booking.cancelReason}</Text>
             </View>
           </View>
         ) : null}
 
         {/* Booking timeline */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Timeline</Text>
+          <Text style={styles.sectionTitle} accessibilityRole="header">Request history</Text>
 
           {history.length > 0 ? (
             history.map((item, index) => {
@@ -544,19 +524,21 @@ export default function RequestDetailsScreen() {
                     <View
                       style={[
                         styles.timelineDot,
-                        { backgroundColor: st?.fg || C.primary },
+                        { backgroundColor: st?.bg || C.secondary },
                       ]}
-                    />
+                    >
+                      <Icon name={st?.icon || 'information-outline'} size={18} color={st?.fg || C.primary} />
+                    </View>
                     {!isLast ? <View style={styles.timelineLine} /> : null}
                   </View>
 
                   <View style={{ flex: 1, paddingBottom: isLast ? 0 : SP.lg }}>
                     <Text style={styles.value}>
-                      {st?.label || item.newStatus || 'Status updated'}
+                      {item.newStatus === 'CONFIRMED' ? 'Accepted' : st?.label || item.newStatus || 'Status updated'}
                     </Text>
 
                     <Text style={styles.muted}>
-                      {formatDateTime(item.changedAt)}
+                      {requestTimestamp(item.changedAt)}
                       {item.reason ? ` · ${item.reason}` : ''}
                     </Text>
                   </View>
@@ -572,51 +554,45 @@ export default function RequestDetailsScreen() {
       </ScrollView>
 
       {/* Action buttons */}
-      {allowedActions.length > 0 ? (
+      {hasDecisionActions ? (
         <View style={[styles.actionBar, { paddingBottom: insets.bottom + SP.lg }]}>
           {can('REJECT') ? (
             <ActionButton
-              label="Reject"
-              icon="close"
+              label="Reject request"
+              icon="close-circle"
               variant="danger"
               busy={busyAction === 'REJECT'}
               disabled={isBusy}
               onPress={() => setReasonFor('REJECT')}
+              styles={styles}
             />
           ) : null}
 
           {can('ACCEPT') ? (
             <ActionButton
-              label="Accept"
-              icon="check"
+              label="Accept request"
+              icon="check-circle"
               variant="primary"
               busy={busyAction === 'ACCEPT'}
               disabled={isBusy}
               onPress={handleAccept}
+              styles={styles}
             />
           ) : null}
 
           {can('CANCEL') ? (
             <ActionButton
               label="Cancel booking"
-              icon="cancel"
-              variant="danger"
+              icon="calendar-remove-outline"
+              variant="cancel"
               busy={busyAction === 'CANCEL'}
               disabled={isBusy}
               onPress={() => setReasonFor('CANCEL')}
+              styles={styles}
             />
           ) : null}
 
-          {can('COMPLETE') ? (
-            <ActionButton
-              label="Complete trip"
-              icon="flag-checkered"
-              variant="primary"
-              busy={busyAction === 'COMPLETE'}
-              disabled={isBusy}
-              onPress={handleComplete}
-            />
-          ) : null}
+
         </View>
       ) : null}
 
@@ -630,27 +606,23 @@ export default function RequestDetailsScreen() {
   />
 ) : null}
 
-      {/* Reject / cancel reason modal */}
+      {/* Confirm the selected action with a distinct semantic icon and prompt. */}
       <ReasonModal
+        appearance="freshMobility"
         visible={reasonFor !== null}
-        title={
-          reasonFor === 'REJECT'
-            ? 'Reject request'
-            : 'Cancel booking'
-        }
-        confirmLabel={
-          reasonFor === 'REJECT'
-            ? 'Reject'
-            : 'Cancel booking'
-        }
-        loading={
-          busyAction === 'REJECT' ||
-          busyAction === 'CANCEL'
-        }
+        title={reasonFor === 'ACCEPT' ? 'Accept this request?' : reasonFor === 'REJECT' ? 'Reject this request?' : 'Cancel this booking?'}
+        confirmLabel={reasonFor === 'ACCEPT' ? 'Accept request' : reasonFor === 'REJECT' ? 'Reject request' : 'Cancel booking'}
+        subtitle={reasonFor === 'ACCEPT'
+          ? `Reserve ${booking.requestedSeats} seat${booking.requestedSeats === 1 ? '' : 's'} for this passenger. They will be notified.`
+          : reasonFor === 'REJECT' ? 'The passenger will be notified. You may add a reason.' : 'The passenger will be notified that the booking was cancelled.'}
+        icon={reasonFor === 'ACCEPT' ? 'check-circle' : reasonFor === 'REJECT' ? 'close-circle' : 'cancel'}
+        positive={reasonFor === 'ACCEPT'}
+        collectReason={reasonFor !== 'ACCEPT'}
+        loading={busyAction !== null && busyAction === reasonFor}
         onConfirm={handleReasonConfirm}
-        onCancel={() => setReasonFor(null)}
+        onCancel={() => { if (!actionInFlight.current) setReasonFor(null); }}
       />
-    </LinearGradient>
+    </SafeAreaView>
   );
 }
 
@@ -658,32 +630,37 @@ export default function RequestDetailsScreen() {
 // Small components
 // =============================================================================
 
-function Stat({ icon, tint, color, label, value }) {
+// Display each booking value with its own recognizable icon and room to wrap.
+function Stat({ icon, tint, color, label, value, styles }) {
   return (
     <View style={styles.stat}>
       <View style={[styles.statIcon, { backgroundColor: tint }]}>
         <Icon name={icon} size={20} color={color} />
       </View>
-      <Text style={styles.statValue} numberOfLines={1}>{value}</Text>
-      <Text style={styles.statLabel} numberOfLines={1}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={styles.statLabel}>{label}</Text>
     </View>
   );
 }
 
-function PointRow({ kind, title, point }) {
+// Keep the route rail connected to the pickup marker as place names wrap.
+function PointRow({ kind, title, point, styles }) {
   const isPickup = kind === 'pickup';
 
   return (
     <View style={styles.pointRow}>
-      <View style={styles.pointDotCol}>
+      <View style={[styles.pointDotCol, isPickup && styles.firstPointDotCol]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {isPickup ? (
           <View style={styles.dotFrom} />
         ) : (
-          <Icon name="map-marker" size={24} color={C.primary} />
+          <View style={styles.destinationDot}>
+            <Icon name="map-marker" size={18} color={C.textPrimary} />
+          </View>
         )}
+        {isPickup && <View style={styles.pointRail} />}
       </View>
 
-      <View style={{ flex: 1, marginLeft: SP.sm }}>
+      <View style={[styles.pointCopy, isPickup && styles.firstPointCopy]}>
         <Text style={styles.label}>{title}</Text>
 
         <Text style={styles.value}>
@@ -706,6 +683,7 @@ function PointRow({ kind, title, point }) {
   );
 }
 
+// Use green for accepting and red for destructive booking decisions.
 function ActionButton({
   label,
   icon,
@@ -713,28 +691,36 @@ function ActionButton({
   busy,
   disabled,
   onPress,
+  styles,
 }) {
   const isPrimary = variant === 'primary';
-  const fg = isPrimary ? C.white : C.danger;
+  const isCancel = variant === 'cancel';
+  const fg = isPrimary || isCancel ? C.surface : C.danger;
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={[
+      style={({ pressed }) => [
         styles.actionBtn,
         isPrimary
           ? styles.primaryBtn
-          : styles.dangerOutlineBtn,
+          : isCancel ? styles.cancelBookingBtn : styles.dangerOutlineBtn,
+        isCancel && pressed && styles.cancelPressed,
         disabled && styles.disabled,
       ]}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, busy: !!busy }}
     >
       {busy ? (
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          <Icon name={icon} size={18} color={fg} />
+          {isCancel ? (
+            <View style={styles.cancelIconTile} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Icon name={icon} size={24} color={fg} accessible={false} />
+            </View>
+          ) : <Icon name={icon} size={22} color={fg} accessible={false} />}
           <Text
             style={[
               styles.actionText,
@@ -750,7 +736,7 @@ function ActionButton({
 }
 
 // Loading placeholder with the same layout as the page
-function DetailsSkeleton() {
+function DetailsSkeleton({ styles }) {
   return (
     <>
       <ShimmerCard>
@@ -802,8 +788,8 @@ function DetailsSkeleton() {
 // Styles
 // =============================================================================
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
+const requestDetailStyles = {
+  screen: { flex: 1, backgroundColor: C.surface },
 
   content: {
     width: '100%',
@@ -813,31 +799,13 @@ const styles = StyleSheet.create({
     paddingBottom: SP.xxxl,
   },
 
-  glowA: {
-    position: 'absolute',
-    top: -80,
-    right: -70,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: withAlpha(C.accent, 0.25),
-  },
-  glowB: {
-    position: 'absolute',
-    top: 380,
-    left: -90,
-    width: 200,
-    height: 200,
-    borderRadius: 100,
-    backgroundColor: withAlpha(C.primary, 0.08),
-  },
-
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: SP.xxxl,
   },
+  statePanel: { backgroundColor: C.surface, borderRadius: R.md, padding: SP.lg, alignItems: 'center', maxWidth: MAX_W, width: '100%' },
 
   stateIcon: {
     width: 72,
@@ -849,8 +817,9 @@ const styles = StyleSheet.create({
   },
 
   stateMessage: {
-    fontSize: 14,
-    color: C.textSecondary,
+    fontSize: 16,
+    color: C.dangerForeground,
+    fontWeight: '700',
     textAlign: 'center',
     marginTop: SP.sm,
   },
@@ -875,66 +844,71 @@ const styles = StyleSheet.create({
 
   card: {
     backgroundColor: C.surface,
-    borderRadius: R.lg,
-    padding: SP.lg,
+    padding: SP.md,
     marginBottom: SP.lg,
-    borderWidth: 1,
-    borderColor: C.borderSubtle,
-    ...SHADOW,
   },
+  summary: { backgroundColor: C.surface, borderRadius: R.md, padding: SP.lg, marginBottom: SP.md },
 
   reasonCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
+  reasonText: { color: C.dangerForeground, fontWeight: '800' },
 
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SP.sm,
   },
 
   inlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
   },
 
   passengerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: SP.xl,
+    marginTop: SP.lg,
   },
 
   avatar: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: C.primary,
+    backgroundColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: SP.md,
   },
 
   passengerTitle: {
-    fontSize: 16,
+    fontSize: 21,
     fontWeight: '800',
     color: C.text,
   },
 
   statsRow: {
     flexDirection: 'row',
-    marginTop: SP.xl,
+    flexWrap: 'wrap',
+    gap: SP.sm,
+    marginTop: SP.lg,
   },
 
   stat: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 90,
+    minWidth: 0,
     alignItems: 'center',
   },
 
   statIcon: {
     width: 42,
     height: 42,
-    borderRadius: R.sm,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -943,6 +917,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '800',
     color: C.text,
+    textAlign: 'center',
     marginTop: SP.sm,
   },
 
@@ -950,49 +925,48 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: C.textMuted,
     marginTop: 2,
+    textAlign: 'center',
   },
 
   noteBox: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: C.background,
+    backgroundColor: C.surface,
     borderRadius: R.sm,
     padding: SP.md,
-    marginTop: SP.xl,
+    marginTop: SP.lg,
   },
 
   sectionTitle: {
-    fontSize: 16,
+    fontSize: 21,
     fontWeight: '800',
-    marginBottom: SP.lg,
-    color: C.secondary,
+    marginBottom: SP.md,
+    color: C.textPrimary,
   },
 
   label: {
-    fontSize: 10,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '600',
     color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
   },
 
   value: {
-    fontSize: 16,
+    fontSize: 18,
     color: C.text,
-    fontWeight: '800',
+    fontWeight: '700',
     marginTop: 2,
   },
 
   note: {
     fontSize: 15,
     color: C.text,
-    fontStyle: 'italic',
     marginTop: 2,
   },
 
   muted: {
-    fontSize: 13,
+    fontSize: 15,
     color: C.textMuted,
+    flexShrink: 1,
   },
 
   errorTitle: {
@@ -1003,16 +977,9 @@ const styles = StyleSheet.create({
   },
 
   timeline: {
-    position: 'relative',
-  },
-
-  rail: {
-    position: 'absolute',
-    left: 11,
-    top: 18,
-    bottom: 40,
-    width: 2,
-    backgroundColor: C.line,
+    borderRadius: R.md,
+    backgroundColor: C.surface,
+    padding: SP.md,
   },
 
   pointRow: {
@@ -1022,10 +989,14 @@ const styles = StyleSheet.create({
 
   pointDotCol: {
     width: 24,
-    height: 24,
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingTop: SP.xs,
   },
+  firstPointDotCol: { alignSelf: 'stretch' },
+  pointRail: { flex: 1, width: 2, backgroundColor: C.line, marginTop: SP.xs },
+  pointCopy: { flex: 1, minWidth: 0, marginLeft: SP.sm },
+  firstPointCopy: { paddingBottom: SP.lg },
+  destinationDot: { width: 24, height: 24, borderRadius: 12, backgroundColor: freshMobility.accent, alignItems: 'center', justifyContent: 'center' },
 
   dotFrom: {
     width: 14,
@@ -1058,16 +1029,17 @@ const styles = StyleSheet.create({
   },
 
   timelineDotCol: {
-    width: 20,
+    width: 30,
     alignItems: 'center',
     marginRight: SP.sm,
   },
 
   timelineDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginTop: 4,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   timelineLine: {
@@ -1078,19 +1050,21 @@ const styles = StyleSheet.create({
   },
 
   outlineBtn: {
-    marginTop: SP.lg,
-    height: 46,
+    marginTop: SP.md,
+    minHeight: 48,
+    padding: SP.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: C.primary,
+    backgroundColor: C.primary,
     borderRadius: R.md,
   },
 
   outlineBtnText: {
     fontWeight: '800',
-    color: C.primary,
+    fontSize: 16,
+    color: C.surface,
+    flexShrink: 1,
     marginLeft: SP.sm,
   },
 
@@ -1122,22 +1096,21 @@ const styles = StyleSheet.create({
   },
 
   actionBar: {
+    width: '100%',
+    maxWidth: MAX_W,
+    alignSelf: 'center',
     flexDirection: 'row',
     flexWrap: 'wrap',
     padding: SP.lg,
     backgroundColor: C.surface,
-    borderTopLeftRadius: R.lg,
-    borderTopRightRadius: R.lg,
-    borderTopWidth: 1,
-    borderTopColor: C.borderSubtle,
-    ...SHADOW,
   },
 
   actionBtn: {
     flex: 1,
     minWidth: 120,
     flexDirection: 'row',
-    height: 50,
+    minHeight: 50,
+    padding: SP.sm,
     borderRadius: R.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1146,7 +1119,7 @@ const styles = StyleSheet.create({
   },
 
   primaryBtn: {
-    backgroundColor: C.primary,
+    backgroundColor: C.success,
   },
 
   dangerOutlineBtn: {
@@ -1155,13 +1128,34 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
 
+  cancelBookingBtn: {
+    backgroundColor: C.dangerForeground,
+    minHeight: 56,
+  },
+
+  cancelIconTile: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: withAlpha(C.surface, 0.16),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  cancelPressed: { opacity: 0.8 },
+
   actionText: {
     fontSize: 15,
     fontWeight: '800',
     marginLeft: SP.sm,
+    flexShrink: 1,
+    textAlign: 'center',
   },
 
   disabled: {
     opacity: 0.6,
   },
-});
+};
+
+const systemStyles = StyleSheet.create(requestDetailStyles);
+const outfitStyles = StyleSheet.create(withFont(requestDetailStyles));

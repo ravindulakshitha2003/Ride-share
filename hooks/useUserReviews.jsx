@@ -14,7 +14,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
 import useAuth from './useAuth';
-import { getUserReviews, setReviewUser } from '../api/reviewApi';
+import { getUserReviews } from '../api/reviewApi';
 import { normalizeReviewList, normalizeSummary } from '../utils/reviewFormat';
 import { REVIEWS_PAGE_SIZE } from '../config/reviewConfig';
 
@@ -62,7 +62,6 @@ export default function useUserReviews({ userId, type = 'received' } = {}) {
       if (mode === 'more') setLoadingMore(true);
 
       try {
-        setReviewUser(myId);
         const data = await getUserReviews(targetId, { type, page: pageToLoad, limit: REVIEWS_PAGE_SIZE });
         if (thisRequest !== requestId.current) return;
 

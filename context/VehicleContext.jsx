@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 
-import client from '../api/client';
+import { getMyVehicles } from '../api/vehicleApi';
 
 // -----------------------------------------------------------------------------
 // VEHICLE CONTEXT
@@ -16,8 +16,6 @@ import client from '../api/client';
 // Uses the existing Axios client.
 // The client automatically attaches the JWT token from SecureStore.
 //
-// Backend endpoint:
-// GET http://  10.48.36.218:4001/api/vehicles/me
 // -----------------------------------------------------------------------------
 
 export const VehicleContext = createContext(null);
@@ -97,9 +95,7 @@ export function VehicleProvider({ children }) {
     try {
       // Axios client automatically adds:
       // Authorization: Bearer <token>
-      const response = await client.get('/api/vehicles/me');
-
-      const backendVehicles = unwrapVehicles(response.data);
+      const backendVehicles = unwrapVehicles(await getMyVehicles());
 
       const formattedVehicles = backendVehicles.map(mapVehicle);
 

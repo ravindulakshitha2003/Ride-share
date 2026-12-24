@@ -8,29 +8,31 @@ export function normalizeBooking(row) {
   return {
     bookingId: pick(row, 'booking_id', 'bookingId'),
     rideId: pick(row, 'ride_id', 'rideId'),
+    passengerId: pick(row, 'passenger_id', 'passengerId'),
+    driverId: pick(row, 'driver_id', 'driverId'),
     status: pick(row, 'status', 'status'),
     requestedSeats: Number(pick(row, 'requested_seats', 'requestedSeats')) || 0,
     note: pick(row, 'note', 'note'),
 
     // What the passenger searched for
-    originName: pick(row, 'passenger_origin_name', 'passengerOriginName'),
-    destinationName: pick(row, 'passenger_destination_name', 'passengerDestinationName'),
+    originName: row?.passengerJourney?.origin?.name ?? pick(row, 'passenger_origin_name', 'passengerOriginName'),
+    destinationName: row?.passengerJourney?.destination?.name ?? pick(row, 'passenger_destination_name', 'passengerDestinationName'),
 
     // Where they actually get picked up / dropped off
-    pickupName: pick(row, 'pickup_point_name', 'pickupPointName'),
-    pickupLat: pick(row, 'pickup_lat', 'pickupLat'),
-    pickupLng: pick(row, 'pickup_lng', 'pickupLng'),
-    pickupMode: pick(row, 'pickup_mode', 'pickupMode'),
-    pickupWalkM: Number(pick(row, 'pickup_walk_distance_m', 'pickupWalkDistanceM')) || 0,
+    pickupName: row?.pickup?.name ?? pick(row, 'pickup_point_name', 'pickupPointName'),
+    pickupLat: row?.pickup?.latitude ?? pick(row, 'pickup_lat', 'pickupLat'),
+    pickupLng: row?.pickup?.longitude ?? pick(row, 'pickup_lng', 'pickupLng'),
+    pickupMode: row?.pickup?.mode ?? pick(row, 'pickup_mode', 'pickupMode'),
+    pickupWalkM: Number(row?.pickup?.walkDistanceM ?? pick(row, 'pickup_walk_distance_m', 'pickupWalkDistanceM')) || 0,
 
-    dropoffName: pick(row, 'dropoff_point_name', 'dropoffPointName'),
-    dropoffLat: pick(row, 'dropoff_lat', 'dropoffLat'),
-    dropoffLng: pick(row, 'dropoff_lng', 'dropoffLng'),
-    dropoffMode: pick(row, 'dropoff_mode', 'dropoffMode'),
-    dropoffWalkM: Number(pick(row, 'dropoff_walk_distance_m', 'dropoffWalkDistanceM')) || 0,
+    dropoffName: row?.dropoff?.name ?? pick(row, 'dropoff_point_name', 'dropoffPointName'),
+    dropoffLat: row?.dropoff?.latitude ?? pick(row, 'dropoff_lat', 'dropoffLat'),
+    dropoffLng: row?.dropoff?.longitude ?? pick(row, 'dropoff_lng', 'dropoffLng'),
+    dropoffMode: row?.dropoff?.mode ?? pick(row, 'dropoff_mode', 'dropoffMode'),
+    dropoffWalkM: Number(row?.dropoff?.walkDistanceM ?? pick(row, 'dropoff_walk_distance_m', 'dropoffWalkDistanceM')) || 0,
 
-    extraDistanceM: Number(pick(row, 'extra_distance_m', 'extraDistanceM')) || 0,
-    extraDurationSeconds: Number(pick(row, 'extra_duration_seconds', 'extraDurationSeconds')) || 0,
+    extraDistanceM: Number(row?.detour?.extraDistanceM ?? pick(row, 'extra_distance_m', 'extraDistanceM')) || 0,
+    extraDurationSeconds: Number(row?.detour?.extraDurationSeconds ?? pick(row, 'extra_duration_seconds', 'extraDurationSeconds')) || 0,
 
     rejectReason: pick(row, 'reject_reason', 'rejectReason'),
     cancelReason: pick(row, 'cancel_reason', 'cancelReason'),

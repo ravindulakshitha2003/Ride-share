@@ -14,7 +14,7 @@ import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { RATING_LABELS } from '../../config/reviewConfig';
 import { firstName, formatShortDate, roleLabel, safeTimeAgo, wasEdited } from '../../utils/reviewFormat';
 import ReviewStatusBadge from './ReviewStatusBadge';

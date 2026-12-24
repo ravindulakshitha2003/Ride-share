@@ -13,7 +13,7 @@
 import { Stack } from 'expo-router';
 
 import AuthGate from '../../components/AuthGate';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 
 export default function ReviewLayout() {
   return (
@@ -22,8 +22,8 @@ export default function ReviewLayout() {
         screenOptions={{
           headerShown: true,
           headerStyle: { backgroundColor: C.background },
-          headerTintColor: C.secondary,
-          headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+          headerTintColor: C.textPrimary,
+          headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
           headerShadowVisible: false,
           headerBackTitle: 'Back',
         }}

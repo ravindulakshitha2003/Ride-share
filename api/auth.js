@@ -7,12 +7,6 @@ const GENDER_MAP = {
   'Prefer not to say': 'prefer_not_to_say',
 };
 
-
-
-
-
-
-
 // Formats React Native image URI into the file format Postman sends
 function photoFile(uri) {
   const name = uri.split('/').pop() || 'profile.jpg';
@@ -126,13 +120,36 @@ export async function registerUser(payload) {
 export async function loginUser({ email, password }) {
    
   const { data } = await client.post('/api/auth/login', { email, password });
-  console.log(data);
   return data; // { message, user, token }
 }
 
 export async function getMe() {
   const { data } = await client.get('/api/auth/me');
   return data.user ?? data;
+}
+
+// Update only editable account fields through the authenticated profile endpoint.
+export async function updateMyProfile({ name, mobile, gender, dateOfBirth, photo }) {
+  const formData = new FormData();
+  for (const [field, value] of Object.entries({ name, mobile, gender, dateOfBirth })) {
+    if (value !== undefined) formData.append(field, value);
+  }
+
+  if (photo) {
+    if (photo.file) {
+      formData.append('profilePhoto', photo.file, photo.name);
+    } else {
+      formData.append('profilePhoto', { uri: photo.uri, name: photo.name, type: photo.type });
+    }
+  }
+
+  const { data } = await client.put('/api/auth/me', formData, {
+    requiresAuth: true,
+    headers: { Accept: 'application/json', 'Content-Type': 'multipart/form-data' },
+    transformRequest: (body) => body,
+    timeout: 60000,
+  });
+  return { ...data, user: withPhotoUrl(data.user) };
 }
 
 // ---- Google sign-in ----

@@ -8,7 +8,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { Card, ShimmerCard, SkelBox, SP, StarRow } from './reviewUi';
 
 export default function RatingSummaryCard({ summary }) {
@@ -69,7 +69,7 @@ export function RatingSummaryCardSkeleton() {
 const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center' },
   left: { width: 110, alignItems: 'center', marginRight: SP.lg },
-  average: { fontSize: 40, fontWeight: '800', color: C.secondary, marginBottom: SP.xs },
+  average: { fontSize: 40, fontWeight: '800', color: C.textPrimary, marginBottom: SP.xs },
   count: { fontSize: 12, color: C.textMuted, marginTop: SP.xs },
   right: { flex: 1 },
   barRow: { flexDirection: 'row', alignItems: 'center', marginVertical: 2 },

@@ -24,18 +24,7 @@ import { useRoute } from "../context/RouteContext";
 import useVehicles from "../hooks/useVehicles";
 
 // Indigo & Violet theme
-const THEME = {
-  primary: "#5B4BDB",
-  secondary: "#312E81",
-  accent: "#F0ABFC",
-  background: "#F8F7FF",
-  text: "#24213B",
-  white: "#FFFFFF",
-  muted: "#85819B",
-  border: "#E8E5F2",
-  overlay: "rgba(36, 33, 59, 0.55)",
-  lightPrimary: "#EEECFF",
-};
+import { dashboardColors as THEME } from '../theme/colors';
 
 const TYPE_ICON = {
   car: "car-outline",
@@ -90,7 +79,7 @@ export default function PublishDetailsScreen() {
   function handleAddVehicle() {
     setSheetOpen(false);
     // push (not replace) so the user can come back and keep this form.
-    router.push("./Addvehical");
+    router.push("/(Driver)/Addvehical");
   }
 
   function handleContinue() {
@@ -141,7 +130,7 @@ export default function PublishDetailsScreen() {
       >
         {/* Back button */}
         <TouchableOpacity onPress={() => router.back()} style={styles.back}>
-          <Ionicons name="arrow-back" size={22} color={THEME.secondary} />
+          <Ionicons name="arrow-back" size={22} color={THEME.textPrimary} />
         </TouchableOpacity>
 
         {/* Page heading */}
@@ -292,7 +281,7 @@ function VehicleSheet({ visible, vehicles, loading, error, onRetry, selectedId, 
                 </View>
               ) : error ? (
                 <View style={styles.emptyList}>
-                  <Ionicons name="alert-circle-outline" size={40} color={THEME.muted} />
+                  <Ionicons name="alert-circle-outline" size={40} color={THEME.textSecondary} />
                   <Text style={styles.emptyTitle}>Couldn't load vehicles</Text>
                   <Text style={styles.emptyText}>{error}</Text>
                   <TouchableOpacity onPress={onRetry}>
@@ -301,7 +290,7 @@ function VehicleSheet({ visible, vehicles, loading, error, onRetry, selectedId, 
                 </View>
               ) : (
                 <View style={styles.emptyList}>
-                  <Ionicons name="car-outline" size={40} color={THEME.muted} />
+                  <Ionicons name="car-outline" size={40} color={THEME.textSecondary} />
                   <Text style={styles.emptyTitle}>No registered vehicles</Text>
                   <Text style={styles.emptyText}>Add your vehicle to publish a ride.</Text>
                 </View>
@@ -344,12 +333,12 @@ function VehicleCard({ vehicle, selected }) {
 
         <View style={styles.vehicleMeta}>
           <View style={styles.metaItem}>
-            <Ionicons name="people-outline" size={14} color={THEME.muted} />
+            <Ionicons name="people-outline" size={14} color={THEME.textSecondary} />
             <Text style={styles.metaText}>{vehicle.seats} seats</Text>
           </View>
 
           <View style={styles.metaItem}>
-            <Ionicons name="snow-outline" size={14} color={THEME.muted} />
+            <Ionicons name="snow-outline" size={14} color={THEME.textSecondary} />
             <Text style={styles.metaText}>{vehicle.hasAC ? "A/C" : "Non A/C"}</Text>
           </View>
         </View>
@@ -399,7 +388,7 @@ const styles = StyleSheet.create({
 
   subtitle: {
     fontSize: 13,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginTop: 6,
     marginBottom: 24,
   },
@@ -423,13 +412,13 @@ const styles = StyleSheet.create({
   },
 
   sectionTitle: { fontSize: 19, fontWeight: "800", color: THEME.text },
-  sectionSubtitle: { fontSize: 12, color: THEME.muted, marginTop: 4 },
+  sectionSubtitle: { fontSize: 12, color: THEME.textSecondary, marginTop: 4 },
 
   carBadge: {
     width: 42,
     height: 42,
     borderRadius: 14,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -448,14 +437,14 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 20,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
   },
 
   emptyTitle: { fontSize: 15, fontWeight: "700", color: THEME.text, marginTop: 8 },
-  emptyText: { fontSize: 12, color: THEME.muted, marginTop: 5, textAlign: "center" },
+  emptyText: { fontSize: 12, color: THEME.textSecondary, marginTop: 5, textAlign: "center" },
 
   vehicleButton: {
     flexDirection: "row",
@@ -475,7 +464,7 @@ const styles = StyleSheet.create({
 
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: THEME.overlay,
+    backgroundColor: THEME.modalOverlay,
   },
 
   // Bottom sheet
@@ -494,7 +483,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 5,
     borderRadius: 10,
-    backgroundColor: "#D6D1E8",
+    backgroundColor: THEME.disabled,
     marginBottom: 22,
   },
 
@@ -508,7 +497,7 @@ const styles = StyleSheet.create({
 
   sheetHeadingContent: { flex: 1 },
   sheetTitle: { fontSize: 22, fontWeight: "800", color: THEME.text },
-  sheetSubtitle: { fontSize: 12, color: THEME.muted, marginTop: 5 },
+  sheetSubtitle: { fontSize: 12, color: THEME.textSecondary, marginTop: 5 },
 
   addVehicleButton: {
     flexDirection: "row",
@@ -531,7 +520,7 @@ const styles = StyleSheet.create({
   },
 
   listLabelText: {
-    color: THEME.muted,
+    color: THEME.textSecondary,
     fontSize: 10,
     fontWeight: "800",
     letterSpacing: 1,
@@ -539,7 +528,7 @@ const styles = StyleSheet.create({
 
   vehicleCount: {
     color: THEME.primary,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -561,13 +550,13 @@ const styles = StyleSheet.create({
     gap: 13,
   },
 
-  vehicleSelected: { borderColor: THEME.primary, backgroundColor: "#F4F2FF" },
+  vehicleSelected: { borderColor: THEME.primary, backgroundColor: THEME.subtleSurface },
 
   vehicleIcon: {
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -576,7 +565,7 @@ const styles = StyleSheet.create({
 
   vehicleInfo: { flex: 1 },
   vehicleName: { fontSize: 15, fontWeight: "800", color: THEME.text },
-  vehiclePlate: { fontSize: 12, color: THEME.muted, marginTop: 3 },
+  vehiclePlate: { fontSize: 12, color: THEME.textSecondary, marginTop: 3 },
 
   vehicleMeta: {
     flexDirection: "row",
@@ -586,7 +575,7 @@ const styles = StyleSheet.create({
   },
 
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
-  metaText: { fontSize: 11, color: THEME.muted, fontWeight: "500" },
+  metaText: { fontSize: 11, color: THEME.textSecondary, fontWeight: "500" },
 
   unselectedCircle: {
     width: 21,
@@ -609,5 +598,5 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  cancelText: { color: THEME.secondary, fontSize: 14, fontWeight: "700" },
+  cancelText: { color: THEME.textPrimary, fontSize: 14, fontWeight: "700" },
 });

@@ -10,7 +10,7 @@ import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
 import StatusBadge from './StatusBadge';
 import { PressScale, R, SHADOW, SP } from './bookingUi';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { formatDistance, formatDuration, timeAgo } from '../../utils/bookingFormat';
 
 // Hide tiny walks (e.g. 2 m) - they are just noise.
@@ -62,7 +62,7 @@ export default function RequestCard({ request, onPress }) {
     >
       {/* Status + time */}
       <View style={styles.headerRow}>
-        <StatusBadge status={status} />
+        <StatusBadge status={status} appearance="freshMobility" />
         <View style={styles.timeWrap}>
           <Icon name="clock-outline" size={14} color={C.textMuted} />
           <Text style={styles.time}>{timeAgo(createdAt)}</Text>

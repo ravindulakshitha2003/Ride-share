@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
-import { getRidePeopleDetails } from '../api/ridePeopleService';
+import { getRidePeopleDetails } from '../api/bookingApi';
 
 export default function useProfile(driverId, rideId) {
   const [driverSummary, setDriverSummary] = useState(null);
@@ -27,7 +27,6 @@ export default function useProfile(driverId, rideId) {
       setError('');
 
       const data = await getRidePeopleDetails(driverId, rideId);
-      console.log(data);
 
       setDriverSummary(data?.data?.driver);
     

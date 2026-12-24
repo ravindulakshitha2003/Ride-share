@@ -15,16 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-const COLORS = {
-  primary: '#2563EB',
-  background: '#F5F7FB',
-  white: '#FFFFFF',
-  text: '#172033',
-  secondary: '#64748B',
-  border: '#E2E8F0',
-  green: '#16A34A',
-  lightBlue: '#EFF6FF',
-};
+import { dashboardColors as COLORS } from '../../theme/colors';
 
 const getObject = (value) => {
   if (!value) return {};
@@ -238,6 +229,7 @@ export default function RequestRideScreen() {
     ride.distanceKm ??
     ride.distance_km;
 
+  // This route is the existing test preview; live requests use the booking screen.
   const handleRequestRide = () => {
     Alert.alert(
       'Screen UI test',
@@ -260,7 +252,7 @@ export default function RequestRideScreen() {
           <Ionicons
             name="alert-circle-outline"
             size={55}
-            color={COLORS.secondary}
+            color={COLORS.textSecondary}
           />
           <Text style={styles.emptyTitle}>Ride information missing</Text>
           <Text style={styles.emptyText}>
@@ -306,9 +298,6 @@ export default function RequestRideScreen() {
         {/* Driver information */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Your driver</Text>
-          <Text style={styles.sectionSubtitle}>
-            Review the driver before sending your request
-          </Text>
 
           <View style={styles.driverContainer}>
             {driverPhoto ? (
@@ -328,7 +317,7 @@ export default function RequestRideScreen() {
               <View style={styles.driverMeta}>
                 {rating !== undefined && rating !== null && (
                   <View style={styles.metaItem}>
-                    <Ionicons name="star" size={15} color="#F59E0B" />
+                    <Ionicons name="star" size={15} color={COLORS.primary} />
                     <Text style={styles.metaText}>
                       {Number(rating).toFixed(1)}
                     </Text>
@@ -339,7 +328,7 @@ export default function RequestRideScreen() {
                   <Ionicons
                     name={verified ? 'checkmark-circle' : 'time-outline'}
                     size={15}
-                    color={verified ? COLORS.green : COLORS.secondary}
+                    color={verified ? COLORS.green : COLORS.textSecondary}
                   />
                   <Text style={styles.metaText}>
                     {verified ? 'Verified driver' : 'Verification unavailable'}
@@ -399,9 +388,6 @@ export default function RequestRideScreen() {
         {/* Passenger journey */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Your journey</Text>
-          <Text style={styles.sectionSubtitle}>
-            Your original searched locations
-          </Text>
 
           <View style={styles.journeyContainer}>
             <View style={styles.journeyLineColumn}>
@@ -429,9 +415,6 @@ export default function RequestRideScreen() {
           <View style={styles.suggestionHeader}>
             <View style={{ flex: 1 }}>
               <Text style={styles.sectionTitle}>Meeting points</Text>
-              <Text style={styles.sectionSubtitle}>
-                Locations suggested by the route-matching system
-              </Text>
             </View>
 
             <Ionicons
@@ -456,7 +439,7 @@ export default function RequestRideScreen() {
             label="SUGGESTED DROP-OFF"
             location={dropoffName}
             distance={formatDistance(dropoffDistance)}
-            color="#DC6B35"
+            color={COLORS.textSecondary}
           />
 
           <Text style={styles.helperText}>
@@ -500,13 +483,13 @@ export default function RequestRideScreen() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Message to driver</Text>
           <Text style={styles.sectionSubtitle}>
-            Optional: Add a message about your journey
+            Optional
           </Text>
 
           <TextInput
             style={styles.noteInput}
-            placeholder="Example: I have a small luggage bag..."
-            placeholderTextColor="#94A3B8"
+            placeholder="Add a message..."
+            placeholderTextColor={COLORS.textSecondary}
             multiline
             maxLength={200}
             textAlignVertical="top"
@@ -577,8 +560,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.white,
     borderRadius: 16,
-    padding: 17,
-    marginBottom: 14,
+    padding: 14,
+    marginBottom: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
@@ -589,7 +572,7 @@ const styles = StyleSheet.create({
   },
   sectionSubtitle: {
     fontSize: 12,
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     marginTop: 5,
     marginBottom: 16,
     lineHeight: 18,
@@ -631,7 +614,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   metaText: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 12,
   },
   infoRow: {
@@ -649,7 +632,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   smallLabel: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -684,7 +667,7 @@ const styles = StyleSheet.create({
     width: 12,
     height: 12,
     borderRadius: 6,
-    backgroundColor: '#DC6B35',
+    backgroundColor: COLORS.primary,
   },
   journeyTextColumn: {
     flex: 1,
@@ -725,7 +708,7 @@ const styles = StyleSheet.create({
     marginVertical: 6,
   },
   helperText: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 11,
     lineHeight: 17,
     marginTop: 12,
@@ -736,7 +719,7 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   summaryLabel: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 13,
   },
   summaryValue: {
@@ -772,11 +755,11 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 13,
     color: COLORS.text,
-    backgroundColor: '#FAFBFD',
+    backgroundColor: COLORS.secondary,
   },
   characterCount: {
     textAlign: 'right',
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 11,
     marginTop: 7,
   },
@@ -791,7 +774,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   footerLabel: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 11,
   },
   footerPrice: {
@@ -828,7 +811,7 @@ const styles = StyleSheet.create({
     marginTop: 15,
   },
   emptyText: {
-    color: COLORS.secondary,
+    color: COLORS.textSecondary,
     fontSize: 13,
     textAlign: 'center',
     marginTop: 8,
