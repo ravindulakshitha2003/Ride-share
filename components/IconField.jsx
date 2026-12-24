@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-import { colors } from '../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../theme/colors';
 
 // A text box with an icon on the left. Password boxes get a show/hide eye.
 export default function IconField({
@@ -36,7 +37,7 @@ export default function IconField({
 
         <TextInput
           style={styles.input}
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={colors.placeholder}
           secureTextEntry={isPassword && hidden}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
@@ -52,7 +53,7 @@ export default function IconField({
             <Ionicons
               name={hidden ? 'eye-outline' : 'eye-off-outline'}
               size={20}
-              color="#6B7280"
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         ) : null}
@@ -85,6 +86,7 @@ const styles = StyleSheet.create({
   icon: { marginRight: 10 },
   input: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 12,
     fontSize: 16,
     color: colors.text,
