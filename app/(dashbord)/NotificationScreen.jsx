@@ -80,9 +80,9 @@ function Action({ label, icon, onPress, styles, centered = false, prominent = fa
         disabled && styles.disabled,
       ]}
     >
-      {busy && <ActivityIndicator size="small" color={prominent ? C.surface : C.primaryDark} />}
+      {busy && <ActivityIndicator size="small" color={prominent ? C.surface : C.primary} />}
       <Text style={[styles.actionLabel, prominent && styles.prominentLabel]}>{label}</Text>
-      {icon && <Icon name={icon} size={18} color={prominent ? C.surface : C.primaryDark} accessible={false} />}
+      {icon && <Icon name={icon} size={18} color={prominent ? C.surface : C.primary} accessible={false} />}
     </Pressable>
   );
 }
@@ -231,7 +231,7 @@ export default function NotificationScreen() {
       >
         <View style={styles.titleRow}>
           <View style={styles.headerIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Icon name="bell-outline" size={22} color={C.primaryDark} accessible={false} />
+            <Icon name="bell-outline" size={22} color={C.primary} accessible={false} />
           </View>
           <Text accessibilityRole="header" style={styles.title}>Notifications</Text>
         </View>
@@ -300,7 +300,7 @@ export default function NotificationScreen() {
   const empty = loading ? <NotificationLoading styles={styles} /> : (
     <View style={styles.empty}>
       <View style={[styles.emptyIcon, error && styles.emptyErrorIcon]}>
-        <Icon name={error ? 'alert-circle-outline' : 'bell-off-outline'} size={25} color={error ? C.danger : C.primaryDark} accessible={false} />
+        <Icon name={error ? 'alert-circle-outline' : 'bell-off-outline'} size={25} color={error ? C.danger : C.primary} accessible={false} />
       </View>
       <Text accessibilityRole="header" style={styles.emptyTitle}>
         {error ? 'Could not load notifications' : filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
@@ -362,9 +362,9 @@ const notificationStyles = {
   activeCount: { color: freshMobility.warningForeground },
   filters: { flexDirection: 'row', gap: SP.sm, backgroundColor: C.surface, borderRadius: R.md },
   filterTab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm, backgroundColor: C.secondary },
-  selectedAllFilter: { backgroundColor: C.primaryDark },
+  selectedAllFilter: { backgroundColor: C.primary },
   selectedUnreadFilter: { backgroundColor: freshMobility.accent },
-  filterText: { color: C.primaryDark, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  filterText: { color: C.textPrimary, fontSize: 16, fontWeight: '600', textAlign: 'center' },
   unreadFilterText: { color: freshMobility.warningForeground },
   selectedAllText: { color: C.surface, fontWeight: '800' },
   selectedUnreadText: { color: C.textPrimary, fontWeight: '800' },
@@ -396,8 +396,8 @@ const notificationStyles = {
   routeLabel: { color: C.textSecondary, fontWeight: '700' },
   action: { minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm },
   centeredAction: { alignSelf: 'center' },
-  primaryAction: { minHeight: 48, backgroundColor: C.primaryDark, paddingHorizontal: SP.md },
-  prominentLabel: { color: freshMobility.accent },
+  primaryAction: { minHeight: 48, backgroundColor: C.primary, paddingHorizontal: SP.md },
+  prominentLabel: { color: C.surface },
   actionLabel: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: freshMobility.warningForeground },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.65 },

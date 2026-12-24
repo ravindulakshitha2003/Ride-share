@@ -6,7 +6,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
-import { colors as C, dashboardColors as F } from '../../theme/colors';
+import { colors as C, dashboardColors as F, freshMobility } from '../../theme/colors';
 
 // Same names as the backend's BookingStatus. All colors come from theme/colors.js.
 export const STATUS_STYLE = {
@@ -18,15 +18,15 @@ export const STATUS_STYLE = {
 };
 
 export const FRESH_STATUS_STYLE = {
-  PENDING: { ...STATUS_STYLE.PENDING, bg: F.secondary, fg: F.textSecondary },
-  CONFIRMED: { ...STATUS_STYLE.CONFIRMED, bg: F.successSurface, fg: F.successForeground },
-  REJECTED: { ...STATUS_STYLE.REJECTED, bg: F.dangerSurface, fg: F.dangerForeground },
+  PENDING: { ...STATUS_STYLE.PENDING, bg: freshMobility.warningSurface, fg: freshMobility.warningForeground },
+  CONFIRMED: { ...STATUS_STYLE.CONFIRMED, bg: F.successSurface, fg: F.successForeground, icon: 'check-circle' },
+  REJECTED: { ...STATUS_STYLE.REJECTED, bg: F.dangerSurface, fg: F.dangerForeground, icon: 'close-circle' },
   CANCELLED: { ...STATUS_STYLE.CANCELLED, bg: F.dangerSurface, fg: F.dangerForeground },
   COMPLETED: { ...STATUS_STYLE.COMPLETED, bg: F.successSurface, fg: F.successForeground },
 };
 
 // Display the actual booking status using the selected palette and optional role-specific label.
-export default function StatusBadge({ status, appearance, label }) {
+export default function StatusBadge({ status, appearance, label, outlined = false }) {
   const fresh = appearance === 'freshMobility';
   const style = fresh
     ? FRESH_STATUS_STYLE[String(status || '').toUpperCase()] ?? {
@@ -35,8 +35,8 @@ export default function StatusBadge({ status, appearance, label }) {
     : STATUS_STYLE[status] ?? STATUS_STYLE.CANCELLED;
 
   return (
-    <View style={[styles.badge, fresh && styles.freshBadge, { backgroundColor: style.bg }]}>
-      <Icon name={style.icon} size={14} color={style.fg} />
+    <View style={[styles.badge, fresh && styles.freshBadge, outlined ? { backgroundColor: F.surface, borderWidth: 1.5, borderColor: style.fg } : { backgroundColor: style.bg }]}>
+      <Icon name={style.icon} size={outlined ? 18 : 14} color={style.fg} accessible={false} />
       <Text style={[styles.text, { color: style.fg }]}>{label ?? style.label}</Text>
     </View>
   );

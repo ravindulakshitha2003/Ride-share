@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { usePreventRemove } from '@react-navigation/native';
+import { useRouter, usePreventRemove } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
@@ -63,7 +62,7 @@ function EditProfileForm() {
   const locked = saving || picking || saved;
 
   // Keep the editor open until saving completes, including hardware back and swipe gestures.
-  usePreventRemove(saving, () => {});
+  const disablePrevention = usePreventRemove(saving, () => {});
 
   // Return to the original profile, including entry through a direct URL.
   const closeEditor = useCallback(() => {
@@ -72,8 +71,11 @@ function EditProfileForm() {
   }, [router]);
 
   useEffect(() => {
-    if (saved && !saving) closeEditor();
-  }, [saved, saving, closeEditor]);
+    if (saved && !saving) {
+      disablePrevention();
+      closeEditor();
+    }
+  }, [saved, saving, disablePrevention, closeEditor]);
 
   // Clear validation for the field being corrected.
   function changeField(key, value) {

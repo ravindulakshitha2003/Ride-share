@@ -3,7 +3,7 @@ import { formatDistance, formatDuration, timeAgo } from '../../utils/bookingForm
 import { canCancel } from '../../utils/passengerBooking';
 
 // Adapt a normalized passenger booking to the shared request card and preserve cancel eligibility.
-export default function PassengerBookingCard({ booking, onPress, onCancel, cancelDisabled }) {
+export default function PassengerBookingCard({ booking, onPress, onCancel, cancelDisabled, fontsReady }) {
   const status = booking.status;
   const reason = status === 'REJECTED' ? booking.rejectReason
     : status === 'CANCELLED' ? booking.cancelReason : null;
@@ -37,6 +37,7 @@ export default function PassengerBookingCard({ booking, onPress, onCancel, cance
       onPress={onPress}
       onCancel={canCancel(booking) ? onCancel : undefined}
       cancelDisabled={cancelDisabled}
+      fontsReady={fontsReady}
     />
   );
 }

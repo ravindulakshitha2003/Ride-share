@@ -12,6 +12,7 @@ export default function CancelBookingModal({ cancel, appearance }) {
       appearance={appearance}
       visible={cancel.targetId !== null}
       title="Cancel booking"
+      icon="cancel"
       confirmLabel="Cancel booking"
       subtitle="Reason (optional) - the driver will see this."
       quickReasons={PASSENGER_REASONS}

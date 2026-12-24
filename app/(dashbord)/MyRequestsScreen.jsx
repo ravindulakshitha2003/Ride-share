@@ -5,16 +5,18 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import PassengerBookingCard from '../../components/booking/PassengerBookingCard';
 import RequestListCard from '../../components/booking/RequestListCard';
 import CancelBookingModal from '../../components/booking/CancelBookingModal';
-import { MAX_W, SP, SkelBox } from '../../components/ui';
+import { MAX_W, SP, SkelBox, withAlpha } from '../../components/ui';
+import { BackgroundCircles, useAppFonts, withFont } from '../../components/ride/rideDesign';
 import useCancelBooking from '../../hooks/useCancelBooking';
 import useAuth from '../../hooks/useAuth';
 import { getAllPassengerRequests, getIncomingRequests } from '../../api/bookingApi';
 import { isActive, normalizeBookingList } from '../../utils/passengerBooking';
-import { dashboardColors as C } from '../../theme/colors';
+import { dashboardColors as C, freshMobility } from '../../theme/colors';
 
 const POLL_INTERVAL_MS = 15000;
 const REQUEST_STATUSES = ['PENDING', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED'];
@@ -164,7 +166,7 @@ function timeAgo(dateString) {
 }
 
 // Translate a driver inbox request to the shared card without changing the details payload.
-function DriverRequestCard({ request, onPress }) {
+function DriverRequestCard({ request, onPress, fontsReady }) {
   const status = String(request.status || '').toUpperCase();
   const seats = Number(request.requestedSeats ?? request.requested_seats);
   return (
@@ -184,12 +186,13 @@ function DriverRequestCard({ request, onPress }) {
         : status === 'CANCELLED' ? request.cancelReason || request.cancel_reason : undefined}
       actionLabel={isPendingRequest(request) ? 'Review request' : 'View details'}
       onPress={onPress}
+      fontsReady={fontsReady}
     />
   );
 }
 
 // Show the shape of a request card while initial data is loading.
-function RequestCardSkeleton() {
+function RequestCardSkeleton({ styles }) {
   return (
     <View style={styles.skeleton} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.skeletonHeader}>
@@ -211,8 +214,8 @@ function RequestCardSkeleton() {
 }
 
 // Serve as both the request summary and the filter control, keeping counts data-driven.
-function RequestFilter({ label, count, selected, onPress }) {
-  const color = selected ? C.primary : C.textPrimary;
+function RequestFilter({ label, count, selected, accent, onPress, styles }) {
+  const foreground = selected ? (accent ? C.textPrimary : C.surface) : C.textPrimary;
   return (
     <Pressable
       onPress={onPress}
@@ -220,25 +223,24 @@ function RequestFilter({ label, count, selected, onPress }) {
       accessibilityLabel={`${label}, ${count === null ? 'count unavailable' : count + ' requests'}`}
       accessibilityState={{ selected }}
       style={({ pressed }) => [
-        styles.filter, selected && styles.filterSelected, pressed && styles.pressed,
+        styles.filter, selected && (accent ? styles.filterAccentSelected : styles.filterSelected), pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.filterCount, { color }]}>{count ?? '—'}</Text>
-      <Text style={[styles.filterLabel, selected && styles.filterLabelSelected]}>{label}</Text>
-      <View style={[styles.filterIndicator, selected && { backgroundColor: C.primary }]} />
+      <Text style={[styles.filterCount, { color: foreground }]}>{count ?? '—'}</Text>
+      <Text style={[styles.filterLabel, { color: foreground }]}>{label}</Text>
     </Pressable>
   );
 }
 
 // Display a section-specific empty or failure message and its available recovery action.
-function ListState({ icon, title, message, error = false, actionLabel, onAction }) {
+function ListState({ icon, title, message, error = false, actionLabel, onAction, styles }) {
   return (
     <View style={styles.state}>
       <View style={[styles.stateIcon, error && { backgroundColor: C.dangerSurface }]}>
         <Icon name={icon} size={32} color={error ? C.dangerForeground : C.primary} />
       </View>
-      <Text accessibilityRole="header" style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateMessage}>{message}</Text>
+      <Text accessibilityRole="header" style={[styles.stateTitle, error && styles.stateErrorText]}>{title}</Text>
+      <Text style={[styles.stateMessage, error && styles.stateErrorText]}>{message}</Text>
       {onAction && (
         <Pressable
           accessibilityRole="button"
@@ -256,6 +258,8 @@ function ListState({ icon, title, message, error = false, actionLabel, onAction 
 // Control both request lists, their independent loading states and the existing booking flows.
 export default function MyRequestsScreen() {
   const router = useRouter();
+  const fontsReady = useAppFonts();
+  const styles = fontsReady ? outfitStyles : systemStyles;
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const isDriver = normalizeRole(user?.role) === 'driver';
@@ -263,6 +267,7 @@ export default function MyRequestsScreen() {
   const [filter, setFilter] = useState('all');
   const [sections, setSections] = useState({ received: INITIAL_SECTION, mine: INITIAL_SECTION });
   const fetching = useRef({ received: false, mine: false });
+  const queuedReload = useRef({ received: false, mine: false });
   const currentKey = isDriver && section === 'received' ? 'received' : 'mine';
   const showReceived = currentKey === 'received';
   const { items, loaded, loading, refreshing, error } = sections[currentKey];
@@ -273,9 +278,12 @@ export default function MyRequestsScreen() {
   }, []);
 
   // Fetch the active section using the original APIs and keep existing results during silent refresh.
-  const loadSection = useCallback(async (key, { silent = false, refresh = false } = {}) => {
+  const loadSection = useCallback(async (key, { silent = false, refresh = false, afterCurrent = false } = {}) => {
     if (refresh) updateSection(key, { refreshing: true });
-    if (fetching.current[key]) return;
+    if (fetching.current[key]) {
+      if (afterCurrent) queuedReload.current[key] = true;
+      return;
+    }
     fetching.current[key] = true;
     if (!silent) updateSection(key, { loading: true });
 
@@ -288,12 +296,16 @@ export default function MyRequestsScreen() {
       } else {
         nextItems = normalizeBookingList(await getAllPassengerRequests());
       }
-      updateSection(key, { items: nextItems, loaded: true, error: null });
+      if (!queuedReload.current[key]) updateSection(key, { items: nextItems, loaded: true, error: null });
     } catch (err) {
-      updateSection(key, { error: err.message || 'Unable to load requests.' });
+      if (!queuedReload.current[key]) updateSection(key, { error: err.message || 'Unable to load requests.' });
     } finally {
       fetching.current[key] = false;
       updateSection(key, { loading: false, refreshing: false });
+      if (queuedReload.current[key]) {
+        queuedReload.current[key] = false;
+        await loadSection(key, { silent: true });
+      }
     }
   }, [updateSection]);
 
@@ -310,7 +322,7 @@ export default function MyRequestsScreen() {
   }, [currentKey, loadSection]);
 
   // Refresh passenger bookings after the shared cancellation flow completes.
-  const cancel = useCancelBooking({ onDone: () => loadSection('mine', { silent: true }) });
+  const cancel = useCancelBooking({ onDone: () => loadSection('mine', { silent: true, afterCurrent: true }) });
 
   // Keep the existing passenger details route and booking parameter.
   const openDetails = useCallback((bookingId) => {
@@ -346,7 +358,7 @@ export default function MyRequestsScreen() {
   }, [items, showReceived, filter]);
 
   const filters = [
-    { key: 'all', label: 'All requests', count: items.length },
+    { key: 'all', label: 'All', count: items.length },
     { key: 'active', label: showReceived ? 'Pending' : 'Active', count: openCount },
     { key: 'past', label: showReceived ? 'Responded' : 'Past', count: items.length - openCount },
   ];
@@ -354,10 +366,13 @@ export default function MyRequestsScreen() {
   // Keep the role switch and filter summary visible for all list states.
   const renderHeader = () => (
     <View>
-      <View style={styles.heading}>
+      <LinearGradient
+        colors={[withAlpha(C.primary, 0.15), C.surface, withAlpha(freshMobility.accent, 0.18)]}
+        start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={styles.heading}
+      >
         <View style={styles.headingCopy}>
           <Text style={styles.title} accessibilityRole="header">{showReceived ? 'Ride requests' : 'My requests'}</Text>
-          <Text style={styles.subtitle}>{showReceived ? 'Manage passengers on your rides.' : 'Track and manage your ride bookings.'}</Text>
         </View>
         <Pressable
           accessibilityRole="button"
@@ -371,7 +386,7 @@ export default function MyRequestsScreen() {
             ? <ActivityIndicator color={C.primary} size="small" />
             : <Icon name="refresh" color={C.primary} size={23} />}
         </Pressable>
-      </View>
+      </LinearGradient>
 
       {isDriver && (
         <View style={styles.switcher}>
@@ -380,19 +395,21 @@ export default function MyRequestsScreen() {
             { key: 'mine', label: 'My requests', icon: 'ticket-outline', count: activeCount },
           ].map((tab) => {
             const selected = currentKey === tab.key;
+            const accent = tab.key === 'mine';
+            const foreground = selected ? (accent ? C.textPrimary : C.surface) : C.textSecondary;
             return (
               <Pressable
                 key={tab.key}
                 onPress={() => switchSection(tab.key)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
-                style={({ pressed }) => [styles.switchButton, selected && styles.switchSelected, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.switchButton, selected && (accent ? styles.switchAccentSelected : styles.switchSelected), pressed && styles.pressed]}
               >
-                <Icon name={tab.icon} size={19} color={selected ? C.surface : C.textSecondary} />
-                <Text style={[styles.switchLabel, selected && styles.switchLabelSelected]}>{tab.label}</Text>
+                <Icon name={tab.icon} size={19} color={foreground} />
+                <Text style={[styles.switchLabel, { color: foreground }]}>{tab.label}</Text>
                 {sections[tab.key].loaded && (
                   <View style={[styles.switchCount]}>
-                    <Text style={[styles.switchCountText, selected && styles.switchCountTextSelected]}>{tab.count}</Text>
+                    <Text style={styles.switchCountText}>{tab.count}</Text>
                   </View>
                 )}
               </Pressable>
@@ -408,6 +425,8 @@ export default function MyRequestsScreen() {
             label={tab.label}
             count={loaded ? tab.count : null}
             selected={filter === tab.key}
+            accent={tab.key === 'active'}
+            styles={styles}
             onPress={() => setFilter(tab.key)}
           />
         ))}
@@ -423,12 +442,6 @@ export default function MyRequestsScreen() {
         </View>
       )}
 
-      <View style={styles.listHeading}>
-        <Text accessibilityRole="header" style={styles.listTitle}>
-          {filter === 'all' ? 'Requests' : filters.find((tab) => tab.key === filter).label + ' requests'}
-        </Text>
-        {loaded && <Text style={styles.resultCount}>{displayed.length} {displayed.length === 1 ? 'request' : 'requests'}</Text>}
-      </View>
     </View>
   );
 
@@ -438,12 +451,12 @@ export default function MyRequestsScreen() {
       return (
         <View>
           <Text style={styles.loadingText} accessibilityLiveRegion="polite">Loading requests...</Text>
-          {[0, 1, 2].map((key) => <RequestCardSkeleton key={key} />)}
+          {[0, 1, 2].map((key) => <RequestCardSkeleton key={key} styles={styles} />)}
         </View>
       );
     }
     if (error && !items.length) {
-      return <ListState error icon="wifi-alert" title="Couldn't load requests" message={error} actionLabel="Try again" onAction={() => loadSection(currentKey)} />;
+      return <ListState error icon="wifi-alert" title="Couldn't load requests" message={error} actionLabel="Try again" onAction={() => loadSection(currentKey)} styles={styles} />;
     }
     let message;
     if (showReceived) {
@@ -462,24 +475,27 @@ export default function MyRequestsScreen() {
         message={message}
         actionLabel={filter !== 'all' && items.length > 0 ? 'Show all requests' : undefined}
         onAction={filter !== 'all' && items.length > 0 ? () => setFilter('all') : undefined}
+        styles={styles}
       />
     );
   };
 
   // Render each request with the correct role-specific navigation and cancellation handlers.
   const renderItem = ({ item }) => showReceived
-    ? <DriverRequestCard request={item} onPress={() => openDriverRequest(item)} />
+    ? <DriverRequestCard request={item} onPress={() => openDriverRequest(item)} fontsReady={fontsReady} />
     : (
       <PassengerBookingCard
         booking={item}
         onPress={() => openDetails(getBookingId(item))}
         onCancel={() => cancel.open(getBookingId(item))}
         cancelDisabled={cancel.cancelling}
+        fontsReady={fontsReady}
       />
     );
 
   return (
-    <SafeAreaView style={styles.shell} edges={['top']}>
+    <SafeAreaView style={styles.shell} edges={['top', 'left', 'right']}>
+      <BackgroundCircles />
       <FlatList
         key={currentKey}
         data={displayed}
@@ -496,39 +512,34 @@ export default function MyRequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const requestStyles = {
   shell: { flex: 1, backgroundColor: C.surface },
   content: { width: '100%', maxWidth: MAX_W, alignSelf: 'center', paddingHorizontal: SP.lg, paddingTop: SP.lg, flexGrow: 1 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.xl },
-  headingCopy: { flex: 1 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: SP.md, marginBottom: SP.md, padding: SP.md, borderRadius: 16, backgroundColor: C.surface },
+  headingCopy: { flex: 1, minWidth: 0 },
   title: { fontSize: 28, fontWeight: '800', color: C.textPrimary },
-  subtitle: { fontSize: 14, color: C.textSecondary, marginTop: SP.xs },
-  refreshButton: { width: 48, height: 48, borderRadius: 16, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: C.subtleSurface },
-  switcher: { flexDirection: 'row', gap: SP.xs, padding: SP.xs, backgroundColor: C.secondary, borderRadius: 16, marginBottom: SP.lg },
-  switchButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SP.xs, minHeight: 48, padding: SP.sm, borderRadius: 12, flexWrap: 'wrap' },
+  refreshButton: { width: 44, height: 44, borderRadius: 14, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' },
+  switcher: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, backgroundColor: C.surface, marginBottom: SP.md },
+  switchButton: { flexGrow: 1, flexBasis: 130, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SP.xs, minHeight: 44, padding: SP.sm, borderRadius: 12, flexWrap: 'wrap', backgroundColor: C.secondary },
   switchSelected: { backgroundColor: C.primary },
-  switchLabel: { fontSize: 13, fontWeight: '700', color: C.textSecondary, flexShrink: 1, textAlign: 'center' },
-  switchLabelSelected: { color: C.surface },
+  switchAccentSelected: { backgroundColor: freshMobility.accent },
+  switchLabel: { fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   switchCount: { backgroundColor: C.surface, borderRadius: 8, paddingHorizontal: SP.xs, minWidth: 21, alignItems: 'center' },
-  switchCountText: { fontSize: 12, color: C.textSecondary, fontWeight: '700' },
-  switchCountTextSelected: { color: C.primary },
-  filters: { flexDirection: 'row', gap: SP.sm, marginBottom: SP.xl },
-  filter: { flex: 1, minHeight: 98, alignItems: 'flex-start', justifyContent: 'space-between', padding: SP.md, backgroundColor: C.surface, borderRadius: 16, borderWidth: 1, borderColor: C.subtleSurface },
-  filterSelected: { borderColor: C.primary, backgroundColor: C.secondary },
-  filterCount: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  filterLabel: { fontSize: 12, fontWeight: '600', color: C.textSecondary, marginTop: SP.xs },
-  filterLabelSelected: { color: C.textPrimary },
-  filterIndicator: { height: 3, borderRadius: 2, width: 24, marginTop: SP.sm, backgroundColor: C.subtleSurface },
-  listHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: SP.xs, marginBottom: SP.md },
-  listTitle: { fontSize: 19, color: C.textPrimary, fontWeight: '700' },
-  resultCount: { fontSize: 13, color: C.textSecondary },
-  refreshError: { flexDirection: 'row', alignItems: 'center', gap: SP.sm, padding: SP.md, backgroundColor: C.dangerSurface, borderRadius: 12, marginBottom: SP.md },
-  refreshErrorText: { fontSize: 13, color: C.dangerForeground, flexShrink: 1, fontWeight: '600' },
-  refreshErrorRetry: { marginLeft: 'auto', minHeight: 44, justifyContent: 'center', paddingHorizontal: SP.xs },
-  state: { backgroundColor: C.surface, borderRadius: 20, alignItems: 'center', padding: SP.xxl, borderWidth: 1, borderColor: C.subtleSurface, gap: SP.sm },
-  stateIcon: { width: 68, height: 68, borderRadius: 24, backgroundColor: C.subtleSurface, alignItems: 'center', justifyContent: 'center', marginBottom: SP.xs },
+  switchCountText: { fontSize: 12, color: C.primary, fontWeight: '700' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: SP.sm, marginBottom: SP.lg },
+  filter: { flexGrow: 1, flexBasis: 86, minHeight: 48, alignItems: 'center', justifyContent: 'center', padding: SP.sm, backgroundColor: C.secondary, borderRadius: 12, gap: 2 },
+  filterSelected: { backgroundColor: C.primary },
+  filterAccentSelected: { backgroundColor: freshMobility.accent },
+  filterCount: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  filterLabel: { fontSize: 14, fontWeight: '600', flexShrink: 1, textAlign: 'center' },
+  refreshError: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: SP.sm, padding: SP.md, backgroundColor: C.surface, borderRadius: 12, marginBottom: SP.md },
+  refreshErrorText: { fontSize: 15, color: C.dangerForeground, flexShrink: 1, fontWeight: '800' },
+  refreshErrorRetry: { marginLeft: 'auto', minHeight: 44, justifyContent: 'center', paddingHorizontal: SP.md, borderRadius: 10, borderWidth: 1, borderColor: C.dangerForeground },
+  state: { backgroundColor: C.surface, borderRadius: 16, alignItems: 'center', padding: SP.xxl, gap: SP.sm },
+  stateIcon: { width: 58, height: 58, borderRadius: 29, backgroundColor: C.subtleSurface, alignItems: 'center', justifyContent: 'center', marginBottom: SP.xs },
   stateTitle: { fontSize: 19, fontWeight: '700', color: C.textPrimary, textAlign: 'center' },
   stateMessage: { fontSize: 14, color: C.textSecondary, textAlign: 'center' },
+  stateErrorText: { color: C.dangerForeground, fontWeight: '800' },
   stateButton: { minHeight: 48, paddingHorizontal: SP.lg, paddingVertical: SP.md, borderRadius: 12, backgroundColor: C.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SP.sm, marginTop: SP.sm },
   stateButtonText: { fontSize: 14, color: C.surface, fontWeight: '700', flexShrink: 1 },
   loadingText: { fontSize: 13, color: C.textSecondary, marginBottom: SP.md },
@@ -537,4 +548,7 @@ const styles = StyleSheet.create({
   skeletonCopy: { flex: 1 },
   skeletonRoute: { backgroundColor: C.secondary, borderRadius: 14, padding: SP.md, marginTop: SP.md },
   pressed: { transform: [{ scale: 0.98 }] },
-});
+};
+
+const systemStyles = StyleSheet.create(requestStyles);
+const outfitStyles = StyleSheet.create(withFont(requestStyles));
