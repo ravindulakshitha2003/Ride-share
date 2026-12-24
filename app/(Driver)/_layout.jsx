@@ -1,23 +1,19 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { colors } from '../../theme/colors';
-import { useNotifications } from '../../context/notificationContext';
-import { AuthProvider } from '../../context/authContext';
+import { dashboardColors as colors } from '../../theme/colors';
 import AuthGate from '../../components/AuthGate';
 
 
+// Preserve driver-only navigation with the shared dashboard color palette.
 export default function DashboardLayout() {
-  const { unreadCount } = useNotifications();
-
   return (
-    <AuthProvider>
       <AuthGate allowedRoles={['driver']}>
         <Tabs
           screenOptions={{
             headerShown: false,
             tabBarActiveTintColor: colors.primary,
-            tabBarInactiveTintColor: colors.secondary,
+            tabBarInactiveTintColor: colors.textSecondary,
 
             tabBarStyle: {
               position: 'absolute',
@@ -33,11 +29,11 @@ export default function DashboardLayout() {
               borderTopWidth: 0,
               borderWidth: 1,
               borderColor: colors.border,
-              elevation: 10,
-              shadowColor: colors.secondary,
+              elevation: 3,
+              shadowColor: colors.textSecondary,
               shadowOffset: { width: 0, height: 5 },
-              shadowOpacity: 0.12,
-              shadowRadius: 12,
+              shadowOpacity: 0.06,
+              shadowRadius: 8,
             },
 
             tabBarLabelStyle: {
@@ -116,6 +112,5 @@ export default function DashboardLayout() {
           
         </Tabs>
     </AuthGate>
-    </AuthProvider>
   );
 }

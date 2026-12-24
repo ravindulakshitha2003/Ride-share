@@ -8,6 +8,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
+
+import { colors as C, dashboardColors as F, legacyPlaceInputColors } from "../../theme/colors";
 
 // Photon = free OpenStreetMap search. No API key.
 const PHOTON_URL = "https://photon.komoot.io/api/";
@@ -46,16 +49,19 @@ function toPlace(feature) {
  *  onSelect     called with { name, latitude, longitude } when a suggestion is tapped
  *  onPickMap    called when the pin button is tapped
  *  hasCoords    true when the parent has coordinates for the current text
+ *  appearance   "freshMobility" opts into the revised visual treatment
  */
 export default function PlaceInput({
   label,
-  color = "#1F6FEB",
+  color = legacyPlaceInputColors.blue,
   value,
   onChangeText,
   onSelect,
   onPickMap,
   hasCoords,
+  appearance,
 }) {
+  const useFreshMobility = appearance === "freshMobility";
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [noResults, setNoResults] = useState(false);
@@ -151,59 +157,75 @@ export default function PlaceInput({
 
   return (
     <View>
-      <View style={[styles.box, focused && { borderColor: color }]}>
+      <View style={[
+        styles.box,
+        useFreshMobility && freshMobilityStyles.box,
+        focused && { borderColor: useFreshMobility ? F.primary : color },
+      ]}>
         <View style={[styles.dot, { backgroundColor: color }]} />
         <View style={styles.inputWrap}>
-          <Text style={styles.label}>{label}</Text>
+          <Text style={[styles.label, useFreshMobility && freshMobilityStyles.label]}>{label}</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, useFreshMobility && freshMobilityStyles.input]}
+            accessibilityLabel={useFreshMobility ? label : undefined}
             value={value}
             onChangeText={handleChange}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 600)}
             placeholder="Search a place"
-            placeholderTextColor="#9AA7B4"
+            placeholderTextColor={useFreshMobility ? F.textSecondary : legacyPlaceInputColors.placeholder}
             autoCorrect={false}
             returnKeyType="search"
           />
         </View>
 
         {loading ? (
-          <ActivityIndicator size="small" color={color} style={styles.right} />
+          <ActivityIndicator size="small" color={useFreshMobility ? F.primary : color} style={styles.right} />
         ) : hasCoords ? (
-          <Text style={styles.check}>✓</Text>
+          <Text style={[styles.check, useFreshMobility && freshMobilityStyles.check]}>✓</Text>
         ) : null}
 
         <TouchableOpacity
-          style={styles.pinBtn}
+          style={[styles.pinBtn, useFreshMobility && freshMobilityStyles.pinBtn]}
           onPress={onPickMap}
           accessibilityRole="button"
           accessibilityLabel={`Pick ${label} on map`}
         >
-          <Text style={styles.pin}>📍</Text>
+          {useFreshMobility ? (
+            <Icon name="map-marker-outline" size={22} color={F.primary} />
+          ) : (
+            <Text style={styles.pin}>📍</Text>
+          )}
         </TouchableOpacity>
       </View>
 
       {showList && (
-        <View style={styles.list}>
+        <View style={[styles.list, useFreshMobility && freshMobilityStyles.list]}>
           {loading && results.length === 0 && (
-            <Text style={styles.hint}>Searching...</Text>
+            <Text style={[styles.hint, useFreshMobility && freshMobilityStyles.hint]}>Searching...</Text>
           )}
           {noResults && !loading && (
-            <Text style={styles.hint}>No places found. Try another name or use the map.</Text>
+            <Text style={[styles.hint, useFreshMobility && freshMobilityStyles.hint]}>No places found. Try another name or use the map.</Text>
           )}
           {results.map((p, i) => (
             <TouchableOpacity
               key={p.id}
-              style={[styles.item, i > 0 && styles.itemBorder]}
+              style={[
+                styles.item,
+                useFreshMobility && freshMobilityStyles.item,
+                i > 0 && (useFreshMobility ? freshMobilityStyles.itemBorder : styles.itemBorder),
+              ]}
+              accessibilityRole={useFreshMobility ? "button" : undefined}
               onPress={() => handleSelect(p)}
               activeOpacity={0.7}
             >
-              <Text style={styles.itemName} numberOfLines={1}>
+              <Text style={[styles.itemName, useFreshMobility && freshMobilityStyles.itemName]}
+                numberOfLines={useFreshMobility ? undefined : 1}>
                 {p.name}
               </Text>
               {!!p.detail && (
-                <Text style={styles.itemDetail} numberOfLines={1}>
+                <Text style={[styles.itemDetail, useFreshMobility && freshMobilityStyles.itemDetail]}
+                  numberOfLines={useFreshMobility ? undefined : 1}>
                   {p.detail}
                 </Text>
               )}
@@ -219,41 +241,65 @@ const styles = StyleSheet.create({
   box: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: C.surface,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: "#E3E9EF",
+    borderColor: legacyPlaceInputColors.border,
     paddingLeft: 14,
     paddingRight: 6,
     minHeight: 58,
   },
   dot: { width: 12, height: 12, borderRadius: 6, marginRight: 12 },
   inputWrap: { flex: 1, paddingVertical: 6 },
-  label: { fontSize: 11, fontWeight: "600", color: "#6B7B8C" },
-  input: { fontSize: 16, fontWeight: "600", color: "#12263A", paddingVertical: 2 },
+  label: { fontSize: 11, fontWeight: "600", color: legacyPlaceInputColors.muted },
+  input: { fontSize: 16, fontWeight: "600", color: legacyPlaceInputColors.text, paddingVertical: 2 },
   right: { marginRight: 6 },
-  check: { color: "#1F9D63", fontSize: 16, fontWeight: "800", marginRight: 6 },
+  check: { color: legacyPlaceInputColors.success, fontSize: 16, fontWeight: "800", marginRight: 6 },
   pinBtn: {
     width: 40,
     height: 40,
     borderRadius: 12,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: legacyPlaceInputColors.control,
     alignItems: "center",
     justifyContent: "center",
   },
   pin: { fontSize: 18 },
 
   list: {
-    backgroundColor: "#fff",
+    backgroundColor: C.surface,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E3E9EF",
+    borderColor: legacyPlaceInputColors.border,
     marginTop: 6,
     overflow: "hidden",
   },
-  hint: { padding: 14, fontSize: 13, color: "#6B7B8C" },
+  hint: { padding: 14, fontSize: 13, color: legacyPlaceInputColors.muted },
   item: { paddingVertical: 11, paddingHorizontal: 14 },
-  itemBorder: { borderTopWidth: 1, borderTopColor: "#EEF2F6" },
-  itemName: { fontSize: 15, fontWeight: "700", color: "#12263A" },
-  itemDetail: { fontSize: 12, color: "#6B7B8C", marginTop: 2 },
+  itemBorder: { borderTopWidth: 1, borderTopColor: legacyPlaceInputColors.divider },
+  itemName: { fontSize: 15, fontWeight: "700", color: legacyPlaceInputColors.text },
+  itemDetail: { fontSize: 12, color: legacyPlaceInputColors.muted, marginTop: 2 },
+});
+
+const freshMobilityStyles = StyleSheet.create({
+  box: {
+    backgroundColor: F.surface,
+    borderColor: F.border,
+    borderRadius: 12,
+    minHeight: 56,
+  },
+  label: { fontSize: 12, color: F.textSecondary },
+  input: { color: F.textPrimary },
+  check: { color: F.success },
+  pinBtn: {
+    width: 44,
+    height: 44,
+    backgroundColor: F.secondary,
+    marginVertical: 4,
+  },
+  list: { backgroundColor: F.surface, borderColor: F.border },
+  hint: { color: F.textSecondary },
+  item: { minHeight: 48, justifyContent: "center" },
+  itemBorder: { borderTopWidth: 1, borderTopColor: F.border },
+  itemName: { color: F.textPrimary },
+  itemDetail: { color: F.textSecondary },
 });

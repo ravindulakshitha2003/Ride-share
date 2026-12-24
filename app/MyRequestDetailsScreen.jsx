@@ -1,3 +1,4 @@
+import TripVerificationCard from '../components/booking/TripVerificationCard';
 // app/(booking)/MyRequestDetailsScreen.jsx
 // Passenger view: full details of ONE request + Cancel button.
 //
@@ -7,12 +8,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import StatusBadge from '../components/booking/StatusBadge';
 import CancelBookingModal from '../components/booking/CancelBookingModal';
+import RateTripBar from '../components/review/RateTripBar';
 import {
   MAX_W,
   PressScale,
@@ -24,9 +25,9 @@ import {
   withAlpha,
 } from '../components/booking/bookingUi';
 import useCancelBooking from '../hooks/useCancelBooking';
-import { getAllPassengerRequests } from '../api/bookingApi';
-import { canCancel, normalizeBookingList } from '../utils/passengerBooking';
-import { colors as C } from '../theme/colors';
+import { getPassengerBookingById } from '../api/bookingApi';
+import { canCancel, normalizeBooking } from '../utils/passengerBooking';
+import { dashboardColors as C } from '../theme/colors';
 import {
   describeMode,
   formatDateTime,
@@ -49,8 +50,8 @@ export default function MyRequestDetailsScreen() {
       headerShown: true,
       title: 'Request Details',
       headerStyle: { backgroundColor: C.background },
-      headerTintColor: C.secondary,
-      headerTitleStyle: { color: C.secondary, fontWeight: '800' },
+      headerTintColor: C.textPrimary,
+      headerTitleStyle: { color: C.textPrimary, fontWeight: '800' },
       headerShadowVisible: false,
     });
   }, [navigation]);
@@ -58,12 +59,9 @@ export default function MyRequestDetailsScreen() {
   const load = useCallback(async () => {
     try {
       setError(null);
-      const result = await getAllPassengerRequests();
-      const found = normalizeBookingList(result).find(
-        (b) => String(b.bookingId) === String(bookingId)
-      );
+      const found = normalizeBooking(await getPassengerBookingById(bookingId));
 
-      if (!found) {
+      if (!found.bookingId) {
         setBooking(null);
         setError('This request could not be found.');
       } else {
@@ -98,15 +96,13 @@ export default function MyRequestDetailsScreen() {
 
   const background = (
     <>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
     </>
   );
 
   /* ---------- Loading ---------- */
   if (loading) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.loadingBanner}>
@@ -115,14 +111,14 @@ export default function MyRequestDetailsScreen() {
           </View>
           <DetailsSkeleton />
         </ScrollView>
-      </LinearGradient>
+      </View>
     );
   }
 
   /* ---------- Error / not found ---------- */
   if (error || !booking) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <View style={styles.center}>
           <View style={styles.stateIcon}>
@@ -147,7 +143,7 @@ export default function MyRequestDetailsScreen() {
             <Text style={styles.linkBtnText}>Back to my requests</Text>
           </Pressable>
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -160,17 +156,18 @@ export default function MyRequestDetailsScreen() {
 
   /* ---------- Main page ---------- */
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
       {background}
 
       <ScrollView
-        contentContainerStyle={[styles.content, showCancel && { paddingBottom: SP.xxxl }]}
+        contentContainerStyle={[styles.content, (showCancel || booking.status === 'COMPLETED') && { paddingBottom: SP.xxxl }]}
         showsVerticalScrollIndicator={false}
       >
+        {booking.status === 'CONFIRMED' && <TripVerificationCard key={booking.bookingId} bookingId={booking.bookingId} onRefresh={load} />}
         {/* Summary */}
         <View style={styles.card}>
           <View style={styles.rowBetween}>
-            <StatusBadge status={booking.status} />
+            <StatusBadge appearance="freshMobility" status={booking.status} />
             <View style={styles.inlineRow}>
               <Icon name="calendar-clock-outline" size={14} color={C.textMuted} />
               <Text style={[styles.muted, { marginLeft: 4 }]}>
@@ -197,7 +194,7 @@ export default function MyRequestDetailsScreen() {
             <Stat
               icon="timer-sand"
               tint={C.lightPink}
-              color={C.secondary}
+              color={C.textPrimary}
               label="Extra time"
               value={formatDuration(booking.extraDurationSeconds)}
             />
@@ -315,8 +312,17 @@ export default function MyRequestDetailsScreen() {
         </View>
       ) : null}
 
-      <CancelBookingModal cancel={cancel} />
-    </LinearGradient>
+      {/* Rate the trip (only after it is COMPLETED) */}
+      {booking.status === 'COMPLETED' ? (
+  <RateTripBar
+    bookingId={booking.bookingId ?? bookingId}
+    passengerId={booking.passengerId}
+    driverId={booking.driverId}
+  />
+) : null}
+
+      <CancelBookingModal appearance="freshMobility" cancel={cancel} />
+    </View>
   );
 }
 
@@ -497,7 +503,7 @@ const styles = StyleSheet.create({
     padding: SP.md,
     marginTop: SP.xl,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.secondary },
+  sectionTitle: { fontSize: 16, fontWeight: '800', marginBottom: SP.lg, color: C.textPrimary },
   label: {
     fontSize: 10,
     fontWeight: '800',

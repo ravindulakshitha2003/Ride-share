@@ -10,7 +10,6 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -25,7 +24,7 @@ import {
   withAlpha,
 } from '../../components/booking/bookingUi';
 import { getIncomingRequests } from '../../api/bookingApi';
-import { colors as C } from '../../theme/colors';
+import { dashboardColors as C } from '../../theme/colors';
 import { SafeAreaProviderCompat } from 'expo-router/build/react-navigation/index.js';
 
 const POLL_INTERVAL_MS = 10000;
@@ -134,15 +133,13 @@ export default function IncomingRequestsScreen() {
 
   const background = (
     <>
-      <View pointerEvents="none" style={styles.glowA} />
-      <View pointerEvents="none" style={styles.glowB} />
     </>
   );
 
   /* ---------- Loading: skeleton cards with shimmer ---------- */
   if (loading && requests.length === 0) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <View style={[styles.content, { paddingTop: SP.lg }]}>
           {header}
@@ -154,14 +151,14 @@ export default function IncomingRequestsScreen() {
           <RequestCardSkeleton />
           <RequestCardSkeleton />
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
   /* ---------- Error (nothing to show yet) ---------- */
   if (error && requests.length === 0) {
     return (
-      <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+      <View style={[styles.flex, { backgroundColor: C.surface }]}>
         {background}
         <View style={styles.center}>
           <View style={[styles.stateIcon, { backgroundColor: C.dangerSoft }]}>
@@ -179,7 +176,7 @@ export default function IncomingRequestsScreen() {
             <Text style={styles.retryButtonText}>Try again</Text>
           </PressScale>
         </View>
-      </LinearGradient>
+      </View>
     );
   }
 
@@ -200,7 +197,7 @@ export default function IncomingRequestsScreen() {
   };
 
   return (
-    <LinearGradient colors={[C.background, C.gradientEnd]} style={styles.flex}>
+    <View style={[styles.flex, { backgroundColor: C.surface }]}>
       {background}
 
       <FlatList
@@ -237,7 +234,7 @@ export default function IncomingRequestsScreen() {
         }
         showsVerticalScrollIndicator={false}
       />
-    </LinearGradient>
+    </View>
   );
 }
 
@@ -284,7 +281,7 @@ const styles = StyleSheet.create({
     ...SHADOW,
   },
   headerCopy: { flex: 1 },
-  title: { fontSize: 23, fontWeight: '800', color: C.secondary },
+  title: { fontSize: 23, fontWeight: '800', color: C.textPrimary },
   subtitle: { fontSize: 14, color: C.textSecondary, marginTop: 3 },
   countBadge: {
     minWidth: 34,
@@ -312,7 +309,7 @@ const styles = StyleSheet.create({
 
   emptyListContent: { flexGrow: 1 },
   emptyContainer: { alignItems: 'center', paddingHorizontal: SP.xxl, paddingTop: SP.xxxl },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: C.secondary, marginTop: SP.lg },
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: C.textPrimary, marginTop: SP.lg },
 
   center: {
     flex: 1,

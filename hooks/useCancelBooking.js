@@ -8,8 +8,7 @@
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-// !! Rename this import if your passenger cancel function has another name.
-import { cancelBookingAsPassenger } from '../api/bookingApi';
+import { cancelBooking } from '../api/bookingApi';
 
 export default function useCancelBooking({ onDone } = {}) {
   const [targetId, setTargetId] = useState(null);
@@ -26,7 +25,7 @@ export default function useCancelBooking({ onDone } = {}) {
 
       setCancelling(true);
       try {
-        await cancelBookingAsPassenger(targetId, reason);
+        await cancelBooking(targetId, reason);
         setTargetId(null);
         Alert.alert('Cancelled', 'Your booking request was cancelled.');
         onDone?.();

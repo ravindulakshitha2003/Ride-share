@@ -14,6 +14,7 @@ import {
   googleLoginUser,
   loginUser,
   registerUser,
+  updateMyProfile,
 } from '../api/auth';
 import { getGoogleIdToken, googleSignOut } from '../utils/googleSignIn';
 
@@ -42,6 +43,24 @@ export function AuthProvider({ children }) {
     setUser(currentUser);
     return currentUser;
   }, []);
+
+  // Replace the stored JWT and shared profile using the identity service response.
+  async function updateProfile(changes) {
+    const response = await updateMyProfile(changes);
+    const currentUser = response?.user;
+    if ((!currentUser?.id && !currentUser?._id) || !response?.token) {
+      throw new Error('The profile update response was incomplete. Please refresh your profile.');
+    }
+
+    try {
+      await SecureStore.setItemAsync(TOKEN_KEY, response.token);
+    } catch {
+      throw new Error('Your profile was saved, but the session could not be refreshed. Please sign in again or retry.');
+    }
+
+    setUser(currentUser);
+    return currentUser;
+  }
 
   // Restore the session when the app starts.
   useEffect(() => {
@@ -217,6 +236,7 @@ export function AuthProvider({ children }) {
         register,
         logout,
         refreshUser,
+        updateProfile,
         setUser,
       }}
     >

@@ -14,7 +14,7 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 
-import { fetchRideDetails } from '../../services/rideDetailsService';
+import { fetchRideDetails } from '../../api/rideApi';
 
 export default function RideDetailsModal({
   visible,

@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useToast } from '../../context/ToastContext';
-import { colors } from '../../theme/colors';
+import { dashboardColors as colors } from '../../theme/colors';
 
 const TOAST_THEMES = {
   success: {
@@ -45,6 +45,7 @@ const TOAST_THEMES = {
   },
 };
 
+// Display short semantic feedback for the current action.
 export default function Toast() {
   const insets = useSafeAreaInsets();
   const { toast, hideToast } = useToast();

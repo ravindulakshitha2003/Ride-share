@@ -15,18 +15,10 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute } from '../context/RouteContext';
-import rideClient, { getRideErrorMessage } from '../api/rideClient';
+import { publishRide } from '../api/rideApi';
+import { getErrorMessage } from '../api/client';
 
-const THEME = {
-  primary: '#5B4BDB',
-  secondary: '#312E81',
-  background: '#F8F7FF',
-  text: '#24213B',
-  white: '#FFFFFF',
-  muted: '#85819B',
-  border: '#E8E5F2',
-  lightPrimary: '#EEECFF',
-};
+import { dashboardColors as THEME } from '../theme/colors';
 
 const createStop = () => ({
   id: `${Date.now()}-${Math.random()}`,
@@ -38,8 +30,6 @@ const createStop = () => ({
   flexibleTime: false,
 });
 
-const PUBLISH_PATH = '/api/v1/route-matching/publish';
-const SEND_TO_BACKEND = true;
 
 const DEFAULT_PREFERENCES = {
   pets: 'ask_first',
@@ -207,31 +197,20 @@ export default function RidePreferencesScreen() {
     try {
       setPublishing(true);
       saveRideOptions(options);
-      console.log('📦 Publishing complete ride payload:', payload);
-
-      if (!SEND_TO_BACKEND) {
-        console.log('📦 Payload prepared but not sent to backend.');
-        return;
-      }
-
-      const response = await rideClient.post(PUBLISH_PATH, payload, {
-        timeout: 30000,
-      });
-
-      console.log('✅ Ride published:', response.data);
+      await publishRide(payload);
 
       Alert.alert('Ride published!', 'Your ride is now live.', [
         {
           text: 'OK',
           onPress: () => {
             clearRoute();
-            router.replace('/rideDetailsScreen');
+            router.replace('/(dashbord)/resultsScreen');
           },
         },
       ]);
     } catch (error) {
       console.error('Publish ride error:', error);
-      Alert.alert('Could not publish ride', getRideErrorMessage(error));
+      Alert.alert('Could not publish ride', getErrorMessage(error));
     } finally {
       setPublishing(false);
     }
@@ -265,7 +244,7 @@ export default function RidePreferencesScreen() {
           <Ionicons
             name="arrow-back"
             size={22}
-            color={THEME.secondary}
+            color={THEME.textPrimary}
           />
         </TouchableOpacity>
 
@@ -303,7 +282,7 @@ export default function RidePreferencesScreen() {
                 <Ionicons
                   name="trash-outline"
                   size={19}
-                  color="#D9534F"
+                  color={THEME.danger}
                 />
               </TouchableOpacity>
             </View>
@@ -312,7 +291,7 @@ export default function RidePreferencesScreen() {
             <TextInput
               style={styles.input}
               placeholder="e.g. Hotel, restaurant, petrol station"
-              placeholderTextColor={THEME.muted}
+              placeholderTextColor={THEME.textSecondary}
               value={stop.location}
               onChangeText={(value) =>
                 updateStop(stop.id, 'location', value)
@@ -323,7 +302,7 @@ export default function RidePreferencesScreen() {
             <TextInput
               style={styles.input}
               placeholder="e.g. Breakfast, rest, sightseeing"
-              placeholderTextColor={THEME.muted}
+              placeholderTextColor={THEME.textSecondary}
               value={stop.reason}
               onChangeText={(value) =>
                 updateStop(stop.id, 'reason', value)
@@ -336,7 +315,7 @@ export default function RidePreferencesScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="e.g. 10:30 AM"
-                  placeholderTextColor={THEME.muted}
+                  placeholderTextColor={THEME.textSecondary}
                   value={stop.arrivalTime}
                   onChangeText={(value) =>
                     updateStop(stop.id, 'arrivalTime', value)
@@ -350,7 +329,7 @@ export default function RidePreferencesScreen() {
                   style={styles.input}
                   placeholder="15"
                   keyboardType="numeric"
-                  placeholderTextColor={THEME.muted}
+                  placeholderTextColor={THEME.textSecondary}
                   value={stop.durationMinutes}
                   onChangeText={(value) =>
                     updateStop(stop.id, 'durationMinutes', value)
@@ -363,7 +342,7 @@ export default function RidePreferencesScreen() {
             <TextInput
               style={[styles.input, styles.multilineInput]}
               placeholder="Add more details about this stop..."
-              placeholderTextColor={THEME.muted}
+              placeholderTextColor={THEME.textSecondary}
               multiline
               value={stop.description}
               onChangeText={(value) =>
@@ -387,7 +366,7 @@ export default function RidePreferencesScreen() {
                   updateStop(stop.id, 'flexibleTime', value)
                 }
                 trackColor={{
-                  false: '#D9D6E5',
+                  false: THEME.disabled,
                   true: THEME.primary,
                 }}
                 thumbColor={THEME.white}
@@ -466,7 +445,7 @@ export default function RidePreferencesScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="No minimum"
-                  placeholderTextColor={THEME.muted}
+                  placeholderTextColor={THEME.textSecondary}
                   keyboardType="numeric"
                   value={preferences.minAge}
                   onChangeText={(value) =>
@@ -480,7 +459,7 @@ export default function RidePreferencesScreen() {
                 <TextInput
                   style={styles.input}
                   placeholder="No maximum"
-                  placeholderTextColor={THEME.muted}
+                  placeholderTextColor={THEME.textSecondary}
                   keyboardType="numeric"
                   value={preferences.maxAge}
                   onChangeText={(value) =>
@@ -750,7 +729,7 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 13,
     lineHeight: 20,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginTop: 7,
     marginBottom: 25,
   },
@@ -767,7 +746,7 @@ const styles = StyleSheet.create({
     width: 43,
     height: 43,
     borderRadius: 14,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -784,7 +763,7 @@ const styles = StyleSheet.create({
 
   sectionSubtitle: {
     fontSize: 11,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginTop: 4,
     lineHeight: 16,
   },
@@ -808,7 +787,7 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 10,
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -846,7 +825,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     color: THEME.text,
-    backgroundColor: '#FCFBFF',
+    backgroundColor: THEME.surface,
     fontSize: 13,
   },
 
@@ -885,7 +864,7 @@ const styles = StyleSheet.create({
 
   switchSubtitle: {
     fontSize: 11,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginTop: 4,
   },
 
@@ -893,7 +872,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     borderRadius: 14,
     paddingVertical: 15,
     gap: 8,
@@ -917,7 +896,7 @@ const styles = StyleSheet.create({
 
   preferenceSubtitle: {
     fontSize: 11,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginTop: 4,
   },
 
@@ -941,14 +920,14 @@ const styles = StyleSheet.create({
   },
 
   optionSelected: {
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     borderColor: THEME.primary,
   },
 
   optionText: {
     fontSize: 11,
     fontWeight: '600',
-    color: THEME.muted,
+    color: THEME.textSecondary,
   },
 
   optionTextSelected: {
@@ -964,7 +943,7 @@ const styles = StyleSheet.create({
   smallLabel: {
     fontSize: 10,
     fontWeight: '700',
-    color: THEME.muted,
+    color: THEME.textSecondary,
     marginBottom: 7,
   },
 
@@ -976,7 +955,7 @@ const styles = StyleSheet.create({
 
   waitingDescription: {
     fontSize: 12,
-    color: THEME.muted,
+    color: THEME.textSecondary,
     lineHeight: 18,
     marginTop: 6,
   },
@@ -997,14 +976,14 @@ const styles = StyleSheet.create({
   },
 
   waitingOptionSelected: {
-    backgroundColor: THEME.lightPrimary,
+    backgroundColor: THEME.subtleSurface,
     borderColor: THEME.primary,
   },
 
   waitingOptionText: {
     fontSize: 12,
     fontWeight: '700',
-    color: THEME.muted,
+    color: THEME.textSecondary,
   },
 
   waitingOptionTextSelected: {
@@ -1016,7 +995,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    backgroundColor: THEME.primary,
+    backgroundColor: THEME.success,
     borderRadius: 16,
     paddingVertical: 17,
     marginTop: 24,
@@ -1034,7 +1013,7 @@ const styles = StyleSheet.create({
   },
 
   skipButtonText: {
-    color: THEME.muted,
+    color: THEME.textSecondary,
     fontSize: 13,
     fontWeight: '700',
   },

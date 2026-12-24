@@ -12,7 +12,7 @@ import {
   Users,
   Tag,
 } from "lucide-react-native";
-import { COLORS } from "../../theme/mapColors";
+import { dashboardColors as COLORS } from "../../theme/colors";
 
 export default function RideDetails({
   departureDate,
@@ -33,7 +33,7 @@ export default function RideDetails({
             onChangeText={setDepartureDate}
             style={styles.detailInput}
             placeholder="YYYY-MM-DD"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.textSecondary}
           />
         </DetailCard>
 
@@ -43,7 +43,7 @@ export default function RideDetails({
             onChangeText={setDepartureTime}
             style={styles.detailInput}
             placeholder="HH:MM"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.textSecondary}
           />
         </DetailCard>
       </View>
@@ -78,7 +78,7 @@ export default function RideDetails({
             keyboardType="decimal-pad"
             style={styles.priceInput}
             placeholder="500"
-            placeholderTextColor={COLORS.muted}
+            placeholderTextColor={COLORS.textSecondary}
           />
         </DetailCard>
       </View>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     width: 33,
     height: 36,
     borderRadius: 10,
-    backgroundColor: COLORS.lightPurple,
+    backgroundColor: COLORS.subtleSurface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 9,
-    color: COLORS.muted,
+    color: COLORS.textSecondary,
     marginBottom: 5,
   },
   detailInput: {
