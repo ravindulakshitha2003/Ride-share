@@ -90,6 +90,8 @@ function Action({ label, icon, onPress, styles, centered = false, prominent = fa
 // Present each notification as a single row with its route and available action.
 const NotificationCard = memo(function NotificationCard({ item, userId, isToday, onRead, onOpenBooking, styles }) {
   const unread = !item.readAt;
+  const primaryOpacity = unread ? 0.18 : 0.09;
+  const accentOpacity = unread ? 0.25 : 0.16;
   const icon = EVENT_ICONS[item.type] ?? DEFAULT_ICON;
   const timestamp = formatTimestamp(item.createdAt, isToday);
   const { origin, destination, bookingId: id, booking_id: legacyId } = item.data ?? {};
@@ -105,17 +107,15 @@ const NotificationCard = memo(function NotificationCard({ item, userId, isToday,
 
   return (
     <View style={styles.card}>
-      {unread && (
-        <LinearGradient
-          colors={[withAlpha(freshMobility.accent, 0.18), C.surface]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={StyleSheet.absoluteFill}
-          pointerEvents="none"
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-      )}
+      <LinearGradient
+        colors={[withAlpha(C.primary, primaryOpacity), C.surface, withAlpha(freshMobility.accent, accentOpacity)]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
       <View style={[styles.eventIcon, { backgroundColor: icon.surface }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Icon name={icon.name} size={21} color={icon.color} accessible={false} />
       </View>
@@ -259,9 +259,17 @@ export default function NotificationScreen() {
             accessibilityRole="tab"
             accessibilityState={{ selected: filter === key }}
             onPress={() => setFilter(key)}
-            style={({ pressed }) => [styles.filterTab, filter === key && styles.selectedFilter, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.filterTab,
+              filter === key && (key === 'all' ? styles.selectedAllFilter : styles.selectedUnreadFilter),
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={[styles.filterText, filter === key && styles.selectedFilterText]}>{label}</Text>
+            <Text style={[
+              styles.filterText,
+              key === 'unread' && styles.unreadFilterText,
+              filter === key && (key === 'all' ? styles.selectedAllText : styles.selectedUnreadText),
+            ]}>{label}</Text>
           </Pressable>
         ))}
       </View>
@@ -354,15 +362,18 @@ const notificationStyles = {
   activeCount: { color: freshMobility.warningForeground },
   filters: { flexDirection: 'row', gap: SP.sm, backgroundColor: C.surface, borderRadius: R.md },
   filterTab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm, backgroundColor: C.secondary },
-  selectedFilter: { backgroundColor: C.primaryDark },
-  filterText: { color: C.textPrimary, fontSize: 16, fontWeight: '600', textAlign: 'center' },
-  selectedFilterText: { color: C.surface, fontWeight: '800' },
+  selectedAllFilter: { backgroundColor: C.primaryDark },
+  selectedUnreadFilter: { backgroundColor: freshMobility.accent },
+  filterText: { color: C.primaryDark, fontSize: 16, fontWeight: '600', textAlign: 'center' },
+  unreadFilterText: { color: freshMobility.warningForeground },
+  selectedAllText: { color: C.surface, fontWeight: '800' },
+  selectedUnreadText: { color: C.textPrimary, fontWeight: '800' },
   incoming: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: SP.md, paddingHorizontal: SP.md, paddingVertical: SP.sm, borderRadius: R.sm, backgroundColor: C.surface },
   incomingIcon: {
     width: 34, height: 34, borderRadius: 17, backgroundColor: freshMobility.warningSurface,
     alignItems: 'center', justifyContent: 'center',
   },
-  incomingLabel: { flex: 1, color: C.textPrimary, fontSize: 17, fontWeight: '700' },
+  incomingLabel: { flex: 1, color: freshMobility.warningForeground, fontSize: 17, fontWeight: '700' },
   sectionTitle: {
     alignSelf: 'flex-start', marginTop: SP.lg, marginBottom: SP.sm, borderRadius: SP.sm,
     paddingHorizontal: SP.md, paddingVertical: SP.xs, backgroundColor: C.surface,
@@ -386,8 +397,8 @@ const notificationStyles = {
   action: { minHeight: 44, maxWidth: '100%', alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: SP.sm, borderRadius: R.sm, paddingHorizontal: SP.sm, paddingVertical: SP.sm },
   centeredAction: { alignSelf: 'center' },
   primaryAction: { minHeight: 48, backgroundColor: C.primaryDark, paddingHorizontal: SP.md },
-  prominentLabel: { color: C.surface },
-  actionLabel: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: C.primaryDark },
+  prominentLabel: { color: freshMobility.accent },
+  actionLabel: { flexShrink: 1, fontSize: 16, fontWeight: '700', color: freshMobility.warningForeground },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.65 },
   loading: { marginTop: SP.lg },
