@@ -15,6 +15,14 @@ test('all API domains use expected methods, paths, payloads and authentication',
       res.writeHead(409).end(JSON.stringify({ success: false, message: 'Conflict', code: 'OTP_EXPIRED' }));
       return;
     }
+    if (req.method === 'PUT' && req.url === '/api/auth/me') {
+      if (body.includes('+94770000000')) {
+        res.writeHead(409).end(JSON.stringify({ message: 'Mobile number already registered' }));
+        return;
+      }
+      res.end(JSON.stringify({ user: { id: 'test', name: 'New name', profilePhotoUrl: 'https://example.invalid/photo.jpg' }, token: 'updated-token' }));
+      return;
+    }
     const data = req.url.includes('/search') ? [] : { code: '012345', id: 'test' };
     res.end(JSON.stringify({ success: true, data, results: [], notifications: [], unreadCount: 4, user: { id: 'test' } }));
   });
@@ -46,6 +54,22 @@ test('all API domains use expected methods, paths, payloads and authentication',
     };
     await check(() => auth.loginUser({ email: 'test@example.com', password: 'test' }), 'POST', '/api/auth/login');
     await check(() => auth.getMe(), 'GET', '/api/auth/me');
+    let updatedProfile;
+    const profileUpdate = await check(async () => {
+      updatedProfile = await auth.updateMyProfile({
+        name: 'New name', dateOfBirth: '', email: 'ignored@example.invalid', role: 'driver',
+      });
+    }, 'PUT', '/api/auth/me');
+    assert.match(profileUpdate.body, /name="name"\r\n\r\nNew name/);
+    assert.match(profileUpdate.body, /name="dateOfBirth"\r\n\r\n\r\n/);
+    assert.doesNotMatch(profileUpdate.body, /name="(?:mobile|gender|email|role|profilePhoto)"/);
+    assert.equal(updatedProfile.token, 'updated-token');
+    assert.equal(updatedProfile.user.photoUrl, updatedProfile.user.profilePhotoUrl);
+    const uploadedProfile = await check(() => auth.updateMyProfile({
+      photo: { name: 'profile.jpg', file: new Blob(['photo'], { type: 'image/jpeg' }) },
+    }), 'PUT', '/api/auth/me');
+    assert.match(uploadedProfile.body, /name="profilePhoto"; filename="profile.jpg"/);
+    await assert.rejects(auth.updateMyProfile({ mobile: '+94770000000' }), error => error.response?.status === 409);
     await check(() => auth.googleLoginUser('test'), 'POST', '/api/auth/google');
     await check(() => auth.googleCompleteSignupUser({ googleSignupToken: 'test', mobile: '123' }), 'POST', '/api/auth/google/complete');
     // Multipart registration is kept as native FormData; the HTTP server can inspect its fields.
@@ -91,12 +115,73 @@ test('all API domains use expected methods, paths, payloads and authentication',
     assert.equal(seen.at(-1).token, undefined);
     await assert.rejects(booking.completeBooking('invalid', '012345'), { status: 409, code: 'OTP_EXPIRED' });
     setToken(null);
+    await assert.rejects(auth.updateMyProfile({ name: 'No session' }), { status: 401, code: 'MISSING_TOKEN' });
     await assert.rejects(booking.getAllPassengerRequests(), { status: 401, code: 'MISSING_TOKEN' });
     setToken('new-token');
     await check(() => booking.getAllPassengerRequests(), 'GET', '/api/v1/bookings/passenger', 'Bearer new-token');
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('profile editing sends changes only and validates optional fields and photos', () => {
+  const { load } = loadApi();
+  const { createProfileDraft, getProfileChanges, validateProfileChanges, prepareProfilePhoto } = load('utils/profileEditing.js');
+  const original = createProfileDraft({ name: 'Old name', mobile: '+94771234567', email: 'a@example.invalid', role: 'driver' });
+  assert.deepEqual(getProfileChanges(original, { ...original, name: ' New name ' }), { name: 'New name' });
+  assert.deepEqual(getProfileChanges(original, original), {});
+  assert.deepEqual(validateProfileChanges({ name: 'New name', mobile: '0771234567', gender: 'prefer_not_to_say', dateOfBirth: '2000-02-29' }, new Date(2026, 11, 24)), {});
+  assert.deepEqual(Object.keys(validateProfileChanges({ name: '', mobile: '123', gender: 'unknown', dateOfBirth: '2020-02-30' })), ['name', 'mobile', 'gender', 'dateOfBirth']);
+  assert.ok(validateProfileChanges({ dateOfBirth: '2020-01-01' }, new Date(2026, 11, 24)).dateOfBirth);
+  assert.deepEqual(validateProfileChanges({ dateOfBirth: '' }), {});
+  const photo = prepareProfilePhoto({ uri: 'file:///photo.png', fileSize: 100 });
+  assert.equal(photo.type, 'image/png');
+  assert.equal(photo.name, 'profile.png');
+  assert.deepEqual(getProfileChanges(original, original, photo), { photo });
+  assert.throws(() => prepareProfilePhoto({ uri: 'file:///photo.heic', mimeType: 'image/heic' }), /JPEG, PNG or WebP/);
+  assert.throws(() => prepareProfilePhoto({ uri: 'file:///photo.jpg', fileSize: 5 * 1024 * 1024 + 1 }), /5 MB/);
+});
+
+test('the profile update refreshes the stored JWT before sharing the returned user', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const babel = require('@babel/core');
+  const { code } = babel.transformSync(fs.readFileSync(path.join(__dirname, '../context/authContext.jsx'), 'utf8'), {
+    babelrc: false, configFile: false,
+    plugins: ['@babel/plugin-transform-react-jsx', '@babel/plugin-transform-modules-commonjs'],
+  });
+  const updated = { id: 'user-1', name: 'New name' };
+  const events = [];
+  let storageFailed = false;
+  let response = { user: updated, token: 'replacement-jwt' };
+  const react = {
+    createContext: () => ({ Provider: 'AuthProvider' }),
+    createElement: (type, props) => props,
+    useState: value => [value, next => events.push(['user', next])],
+    useCallback: callback => callback,
+    useEffect: () => {},
+  };
+  const modules = {
+    react,
+    'expo-secure-store': { setItemAsync: async (key, token) => {
+      if (storageFailed) throw new Error('Storage unavailable');
+      events.push(['token', key, token]);
+    } },
+    '../api/client': { TOKEN_KEY: 'access_token' },
+    '../api/auth': { updateMyProfile: async () => response },
+    '../utils/googleSignIn': {},
+  };
+  const module = { exports: {} };
+  new Function('require', 'module', 'exports', code)(name => modules[name], module, module.exports);
+  const { value: context } = module.exports.AuthProvider({ children: null });
+  assert.equal(await context.updateProfile({ name: 'New name' }), updated);
+  assert.deepEqual(events, [['token', 'access_token', 'replacement-jwt'], ['user', updated]]);
+  storageFailed = true;
+  await assert.rejects(context.updateProfile({ name: 'New name' }), /session could not be refreshed/);
+  assert.equal(events.length, 2);
+  response = { user: updated };
+  await assert.rejects(context.updateProfile({ name: 'New name' }), /response was incomplete/);
+  assert.equal(events.length, 2);
 });
 
 test('gateway URL switches the service origins while keeping the map service independent', () => {

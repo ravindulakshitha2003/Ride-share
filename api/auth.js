@@ -128,6 +128,30 @@ export async function getMe() {
   return data.user ?? data;
 }
 
+// Update only editable account fields through the authenticated profile endpoint.
+export async function updateMyProfile({ name, mobile, gender, dateOfBirth, photo }) {
+  const formData = new FormData();
+  for (const [field, value] of Object.entries({ name, mobile, gender, dateOfBirth })) {
+    if (value !== undefined) formData.append(field, value);
+  }
+
+  if (photo) {
+    if (photo.file) {
+      formData.append('profilePhoto', photo.file, photo.name);
+    } else {
+      formData.append('profilePhoto', { uri: photo.uri, name: photo.name, type: photo.type });
+    }
+  }
+
+  const { data } = await client.put('/api/auth/me', formData, {
+    requiresAuth: true,
+    headers: { Accept: 'application/json', 'Content-Type': 'multipart/form-data' },
+    transformRequest: (body) => body,
+    timeout: 60000,
+  });
+  return { ...data, user: withPhotoUrl(data.user) };
+}
+
 // ---- Google sign-in ----
 
 // Step 1: send the Google ID token.
