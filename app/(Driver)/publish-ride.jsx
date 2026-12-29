@@ -34,7 +34,6 @@ import PlaceInput from "../../components/map/PlaceInput";
 
 const OSRM_BASE = "https://router.project-osrm.org/route/v1/driving";
 const TIMEOUT_MS = 30000;
-const PRICE_PER_KM = 10;
 
 // ─────────────── Style tokens (same as Add Vehicle) ───────────────
 
@@ -82,16 +81,10 @@ export default function PublishRideScreen() {
   const { saveRoute, clearRoute } = useRoute();
 
   // ---------- locations ----------
-  const [origin, setOrigin] = useState("Badulla");
-  const [destination, setDestination] = useState("Colombo");
-  const [originCoordinates, setOriginCoordinates] = useState({
-    latitude: 6.9934,
-    longitude: 81.055,
-  });
-  const [destinationCoordinates, setDestinationCoordinates] = useState({
-    latitude: 6.9271,
-    longitude: 79.8612,
-  });
+  const [origin, setOrigin] = useState("");
+  const [destination, setDestination] = useState("");
+  const [originCoordinates, setOriginCoordinates] = useState(null);
+  const [destinationCoordinates, setDestinationCoordinates] = useState(null);
 
   // ---------- routes ----------
   const [status, setStatus] = useState("idle"); // idle | loading | ready | error
@@ -158,7 +151,6 @@ export default function PublishRideScreen() {
             isAlternative: i > 0,
             distanceKm: Number(km.toFixed(1)),
             durationMinutes: Math.round(r.duration / 60),
-            suggestedPrice: Math.round((km * PRICE_PER_KM) / 50) * 50,
             points: toMapPoints(r.geometry.coordinates),
             // Raw route values. These are sent to the backend as they are.
             geometry: r.geometry, // GeoJSON LineString [[lng, lat], ...]
@@ -280,7 +272,6 @@ export default function PublishRideScreen() {
 
       router.push({
         pathname: "/Rideinfoscreen",
-        params: { suggestedPrice: String(selected.suggestedPrice) },
       });
     } catch (e) {
       console.error("Save route error:", e);
@@ -301,6 +292,8 @@ export default function PublishRideScreen() {
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.surface }]} >
+      <View pointerEvents="none" style={styles.glowA} />
+      <View pointerEvents="none" style={styles.glowB} />
 
       <SafeAreaView edges={["top", "left", "right"]} style={styles.flex}>
         <StatusBar barStyle="dark-content" backgroundColor={colors.background} />
@@ -311,68 +304,180 @@ export default function PublishRideScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {/* header */}
-            <View style={styles.topBar}>
-              <Pressable
-                onPress={() => router.back()}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={styles.backBtn}
-              >
-                <Icon name="arrow-left" size={24} color={colors.text} />
-              </Pressable>
+            {/* Header treatment follows the passenger Explore screen. */}
+            <View style={styles.headerBanner}>
+              <View style={styles.headerTopRow}>
+                <Pressable
+                  onPress={() => router.back()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  style={styles.backBtn}
+                >
+                  <Icon name="arrow-left" size={22} color={colors.white} />
+                </Pressable>
+                <View style={styles.stepPill}>
+                  <Text style={styles.stepText}>STEP 1 OF 3</Text>
+                </View>
+              </View>
+              <Text accessibilityRole="header" style={styles.h1}>Publish a ride</Text>
+              <Text style={styles.sub}>Choose your route</Text>
+              <View style={styles.roadAccent}>
+                <Icon name="car-side" size={19} color={colors.accent} />
+                <View style={styles.roadLine} />
+              </View>
             </View>
-            <View style={styles.header}>
-              <Text accessibilityRole="header" style={styles.h1}>
-                Choose your route
-              </Text>
-              <Text style={styles.sub}>Search for places or pick them on the map.</Text>
-            </View>
 
-            {/* pickup + destination */}
-            <View style={[styles.card, styles.inputsCard]}>
-              <PlaceInput
-                appearance="freshMobility"
-                label="Pickup"
-                color={colors.success}
-                value={origin}
-                hasCoords={!!originCoordinates}
-                onChangeText={(t) => {
-                  setOrigin(t);
-                  setOriginCoordinates(null);
-                }}
-                onSelect={(p) => {
-                  setOrigin(p.name);
-                  setOriginCoordinates({ latitude: p.latitude, longitude: p.longitude });
-                }}
-                onPickMap={() => openMapPicker("origin")}
-              />
+            {/* route fields and preview */}
+            <View style={[styles.card, styles.routePanel]}>
+              <View style={styles.inputsCard}>
+                <PlaceInput
+                  appearance="freshMobility"
+                  label="Pickup"
+                  color={colors.success}
+                  value={origin}
+                  hasCoords={!!originCoordinates}
+                  onChangeText={(t) => {
+                    setOrigin(t);
+                    setOriginCoordinates(null);
+                  }}
+                  onSelect={(p) => {
+                    setOrigin(p.name);
+                    setOriginCoordinates({ latitude: p.latitude, longitude: p.longitude });
+                  }}
+                  onPickMap={() => openMapPicker("origin")}
+                />
 
-              <Pressable
-                style={styles.swapBtn}
-                onPress={swapLocations}
-                accessibilityRole="button"
-                accessibilityLabel="Swap pickup and destination"
-              >
-                <Icon name="swap-vertical" size={22} color={colors.primary} />
-              </Pressable>
+                <Pressable
+                  style={styles.swapBtn}
+                  onPress={swapLocations}
+                  accessibilityRole="button"
+                  accessibilityLabel="Swap pickup and destination"
+                >
+                  <Icon name="swap-vertical" size={22} color={colors.primary} />
+                </Pressable>
 
-              <PlaceInput
-                appearance="freshMobility"
-                label="Destination"
-                color={colors.error}
-                value={destination}
-                hasCoords={!!destinationCoordinates}
-                onChangeText={(t) => {
-                  setDestination(t);
-                  setDestinationCoordinates(null);
-                }}
-                onSelect={(p) => {
-                  setDestination(p.name);
-                  setDestinationCoordinates({ latitude: p.latitude, longitude: p.longitude });
-                }}
-                onPickMap={() => openMapPicker("destination")}
-              />
+                <PlaceInput
+                  appearance="freshMobility"
+                  label="Destination"
+                  color={colors.error}
+                  value={destination}
+                  hasCoords={!!destinationCoordinates}
+                  onChangeText={(t) => {
+                    setDestination(t);
+                    setDestinationCoordinates(null);
+                  }}
+                  onSelect={(p) => {
+                    setDestination(p.name);
+                    setDestinationCoordinates({ latitude: p.latitude, longitude: p.longitude });
+                  }}
+                  onPickMap={() => openMapPicker("destination")}
+                />
+              </View>
+
+              <View style={styles.mapWrap}>
+                <MapView
+                  ref={mapRef}
+                  style={StyleSheet.absoluteFill}
+                  initialRegion={{ latitude: 7.5, longitude: 80.7, latitudeDelta: 3, longitudeDelta: 3 }}
+                  scrollEnabled={mapUnlocked}
+                  zoomEnabled={mapUnlocked}
+                  rotateEnabled={mapUnlocked}
+                  pitchEnabled={mapUnlocked}
+                  toolbarEnabled={false}
+                >
+                  {originCoordinates && (
+                    <Marker coordinate={originCoordinates} title={origin} pinColor={colors.success} />
+                  )}
+                  {destinationCoordinates && (
+                    <Marker coordinate={destinationCoordinates} title={destination} pinColor={colors.error} />
+                  )}
+                  {drawOrder.map((r) => {
+                    const isSelected = r.index === selectedIndex;
+                    return (
+                      <Polyline
+                        key={`${r.index}-${isSelected}`}
+                        coordinates={r.points}
+                        strokeColor={isSelected ? colors.primary : colors.disabledText}
+                        strokeWidth={isSelected ? 5 : 3}
+                        tappable
+                        onPress={() => setSelectedIndex(r.index)}
+                        zIndex={isSelected ? 2 : 1}
+                      />
+                    );
+                  })}
+                </MapView>
+
+                {!bothPicked && status === "idle" && (
+                  <View pointerEvents="none" style={styles.mapEmptyState}>
+                    <Icon name="map-marker-path" size={28} color={colors.primary} />
+                    <Text style={styles.mapEmptyText}>Choose both places to preview your route</Text>
+                  </View>
+                )}
+
+                <View style={styles.mapButtons}>
+                  <Pressable
+                    onPress={() => setMapUnlocked((v) => !v)}
+                    accessibilityRole="button"
+                    accessibilityLabel={mapUnlocked ? "Lock map" : "Move map"}
+                    style={[styles.mapBtn, mapUnlocked && styles.mapBtnOn]}
+                  >
+                    <Icon
+                      name={mapUnlocked ? "lock-outline" : "cursor-move"}
+                      size={16}
+                      color={mapUnlocked ? colors.white : colors.primary}
+                    />
+                    <Text style={[styles.mapBtnText, mapUnlocked && { color: colors.white }]}>
+                      {mapUnlocked ? "Lock map" : "Move map"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={resetMap}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reset map to the route"
+                    style={[styles.mapBtn, { marginTop: SP.sm }]}
+                  >
+                    <Icon name="crosshairs-gps" size={16} color={colors.primary} />
+                    <Text style={styles.mapBtnText}>Reset</Text>
+                  </Pressable>
+                </View>
+
+                {status === "loading" && (
+                  <View style={styles.overlay}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                    <Text style={styles.overlayText}>Finding the best routes...</Text>
+                  </View>
+                )}
+                {status === "error" && (
+                  <View style={styles.overlay}>
+                    <Icon name="alert-circle-outline" size={28} color={colors.error} />
+                    <Text style={styles.errorText}>{errorText}</Text>
+                    <TouchableOpacity
+                      style={styles.retryBtn}
+                      onPress={() => setReloadKey((k) => k + 1)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.retryText}>Try again</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+
+              {status === "ready" && selected && (
+                <>
+                  <View style={styles.summary}>
+                    <View style={styles.stat}>
+                      <Text style={styles.statLabel}>Distance</Text>
+                      <Text style={styles.statValue}>{selected.distanceKm} km</Text>
+                    </View>
+                    <View style={styles.statDivider} />
+                    <View style={styles.stat}>
+                      <Text style={styles.statLabel}>Drive time</Text>
+                      <Text style={styles.statValue}>{formatDuration(selected.durationMinutes)}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.priceHint}>Set your per-seat price on the next step.</Text>
+                </>
+              )}
             </View>
 
             {!bothPicked && (
@@ -384,149 +489,43 @@ export default function PublishRideScreen() {
               </View>
             )}
 
-            {/* map */}
-            <View style={styles.mapWrap}>
-              <MapView
-                ref={mapRef}
-                style={StyleSheet.absoluteFill}
-                initialRegion={{ latitude: 7.5, longitude: 80.7, latitudeDelta: 3, longitudeDelta: 3 }}
-                scrollEnabled={mapUnlocked}
-                zoomEnabled={mapUnlocked}
-                rotateEnabled={mapUnlocked}
-                pitchEnabled={mapUnlocked}
-                toolbarEnabled={false}
-              >
-                {originCoordinates && (
-                  <Marker coordinate={originCoordinates} title={origin} pinColor={colors.success} />
-                )}
-                {destinationCoordinates && (
-                  <Marker coordinate={destinationCoordinates} title={destination} pinColor={colors.error} />
-                )}
-                {drawOrder.map((r) => {
+            {/* Route options appear after the selected places return real routes. */}
+            {routes.length > 0 && (
+              <>
+                <Text style={styles.sectionTitle}>Route options</Text>
+                {routes.map((r) => {
                   const isSelected = r.index === selectedIndex;
                   return (
-                    <Polyline
-                      key={`${r.index}-${isSelected}`}
-                      coordinates={r.points}
-                      strokeColor={isSelected ? colors.primary : colors.disabledText}
-                      strokeWidth={isSelected ? 6 : 4}
-                      tappable
+                    <Pressable
+                      key={r.index}
+                      style={[styles.routeCard, isSelected && styles.routeCardOn]}
                       onPress={() => setSelectedIndex(r.index)}
-                      zIndex={isSelected ? 2 : 1}
-                    />
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isSelected }}
+                      accessibilityLabel={r.isAlternative ? `Alternative route ${r.index}` : "Recommended route"}
+                    >
+                      <View
+                        style={[
+                          styles.swatch,
+                          { backgroundColor: isSelected ? colors.primary : colors.disabledText },
+                        ]}
+                      />
+                      <View style={styles.flex}>
+                        <Text style={styles.routeTitle}>
+                          {r.isAlternative ? `Alternative route ${r.index}` : "Recommended route"}
+                        </Text>
+                        <Text style={styles.routeSub}>
+                          {r.distanceKm} km  •  {formatDuration(r.durationMinutes)}
+                        </Text>
+                      </View>
+                      <View style={[styles.radio, isSelected && styles.radioOn]}>
+                        {isSelected && <Icon name="check" size={16} color={colors.white} />}
+                      </View>
+                    </Pressable>
                   );
                 })}
-              </MapView>
-
-              {/* map buttons */}
-              <View style={styles.mapButtons}>
-                <Pressable
-                  onPress={() => setMapUnlocked((v) => !v)}
-                  accessibilityRole="button"
-                  accessibilityLabel={mapUnlocked ? "Lock map" : "Move map"}
-                  style={[styles.mapBtn, mapUnlocked && styles.mapBtnOn]}
-                >
-                  <Icon
-                    name={mapUnlocked ? "lock-outline" : "cursor-move"}
-                    size={18}
-                    color={mapUnlocked ? colors.white : colors.primary}
-                  />
-                  <Text style={[styles.mapBtnText, mapUnlocked && { color: colors.white }]}>
-                    {mapUnlocked ? "Lock map" : "Move map"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={resetMap}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reset map to the route"
-                  style={[styles.mapBtn, { marginTop: SP.sm }]}
-                >
-                  <Icon name="crosshairs-gps" size={18} color={colors.primary} />
-                  <Text style={styles.mapBtnText}>Reset map</Text>
-                </Pressable>
-              </View>
-
-              {status === "loading" && (
-                <View style={styles.overlay}>
-                  <ActivityIndicator size="large" color={colors.primary} />
-                  <Text style={styles.overlayText}>Finding the best routes...</Text>
-                </View>
-              )}
-              {status === "error" && (
-                <View style={styles.overlay}>
-                  <Icon name="alert-circle-outline" size={28} color={colors.error} />
-                  <Text style={styles.errorText}>{errorText}</Text>
-                  <TouchableOpacity
-                    style={styles.retryBtn}
-                    onPress={() => setReloadKey((k) => k + 1)}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.retryText}>Try again</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-            </View>
-
-            <Text style={styles.mapHint}>
-              {mapUnlocked
-                ? "You can now drag and zoom the map. Tap Lock map to scroll the page again."
-                : "The map is locked so the page scrolls easily. Tap Move map to drag or zoom it."}
-            </Text>
-
-            {/* summary of the chosen route */}
-            {status === "ready" && selected && (
-              <View style={styles.summary}>
-                <View style={styles.stat}>
-                  <Text style={styles.statValue}>{selected.distanceKm} km</Text>
-                  <Text style={styles.statLabel}>Distance</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.stat}>
-                  <Text style={styles.statValue}>{formatDuration(selected.durationMinutes)}</Text>
-                  <Text style={styles.statLabel}>Drive time</Text>
-                </View>
-                <View style={styles.statDivider} />
-                <View style={styles.stat}>
-                  <Text style={[styles.statValue, { color: colors.successSoft }]}>
-                    Rs. {selected.suggestedPrice}
-                  </Text>
-                  <Text style={styles.statLabel}>Suggested price</Text>
-                </View>
-              </View>
+              </>
             )}
-
-            {/* route choices */}
-            {routes.map((r) => {
-              const isSelected = r.index === selectedIndex;
-              return (
-                <Pressable
-                  key={r.index}
-                  style={[styles.routeCard, isSelected && styles.routeCardOn]}
-                  onPress={() => setSelectedIndex(r.index)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={r.isAlternative ? `Alternative route ${r.index}` : "Recommended route"}
-                >
-                  <View
-                    style={[
-                      styles.swatch,
-                      { backgroundColor: isSelected ? colors.primary : colors.disabledText },
-                    ]}
-                  />
-                  <View style={styles.flex}>
-                    <Text style={styles.routeTitle}>
-                      {r.isAlternative ? `Alternative route ${r.index}` : "Recommended route"}
-                    </Text>
-                    <Text style={styles.routeSub}>
-                      {r.distanceKm} km  •  {formatDuration(r.durationMinutes)}
-                    </Text>
-                  </View>
-                  <View style={[styles.radio, isSelected && styles.radioOn]}>
-                    {isSelected && <Icon name="check" size={16} color={colors.white} />}
-                  </View>
-                </Pressable>
-              );
-            })}
           </ScrollView>
 
           {/* Continue button, lifted above the system navigation bar */}
@@ -561,46 +560,59 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: "row", alignItems: "center" },
   shell: { flex: 1, width: "100%", maxWidth: MAX_W, alignSelf: "center", paddingHorizontal: 20 },
-  content: { paddingTop: SP.xs, paddingBottom: SP.xxxl },
+  content: { paddingTop: SP.xs, paddingBottom: SP.xl },
 
   // soft background circles (same as Add Vehicle)
   glowA: {
     position: "absolute",
-    top: -80,
-    right: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: colors.accent,
-    opacity: 0.28,
+    top: -90,
+    right: -110,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "#FFB45B",
+    opacity: 0.72,
   },
   glowB: {
     position: "absolute",
-    bottom: 120,
-    left: -100,
+    bottom: 80,
+    left: -165,
     width: 220,
     height: 220,
     borderRadius: 110,
     backgroundColor: colors.primary,
-    opacity: 0.1,
+    opacity: 0.92,
   },
 
-  // header
-  topBar: { flexDirection: "row", alignItems: "center", height: 56 },
-  backBtn: {
-    width: 44,
-    height: 44,
+  // Explore-matched teal publish header
+  headerBanner: {
+    backgroundColor: colors.primary,
     borderRadius: 22,
-    backgroundColor: colors.surface,
+    padding: SP.lg,
+    marginTop: SP.xs,
+    marginBottom: SP.lg,
+    minHeight: 158,
+    overflow: "hidden",
+  },
+  headerTopRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: SP.sm },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF22",
     alignItems: "center",
     justifyContent: "center",
   },
-  header: { marginTop: SP.lg, marginBottom: SP.xxl },
-  h1: { fontSize: 28, lineHeight: 34, fontWeight: "800", color: colors.text, letterSpacing: -0.4 },
-  sub: { fontSize: 15, lineHeight: 22, color: colors.textMuted, marginTop: SP.sm },
+  stepPill: { backgroundColor: colors.surface, borderRadius: R.pill, paddingHorizontal: SP.md, paddingVertical: SP.xs + 1 },
+  stepText: { color: colors.primary, fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
+  h1: { fontSize: 24, lineHeight: 29, fontWeight: "800", color: colors.white, letterSpacing: -0.3 },
+  sub: { fontSize: 14, lineHeight: 19, color: colors.white, marginTop: 2, opacity: 0.94 },
+  roadAccent: { flexDirection: "row", alignItems: "center", marginTop: SP.md },
+  roadLine: { height: 2, flex: 1, backgroundColor: colors.accent, marginLeft: SP.sm },
 
   // cards
-  card: { backgroundColor: colors.surface, borderRadius: R.lg, padding: SP.lg, borderWidth: 1, borderColor: colors.border },
+  card: { backgroundColor: colors.surface, borderRadius: R.lg, padding: SP.md, borderWidth: 1, borderColor: colors.border },
+  routePanel: { zIndex: 5 },
   inputsCard: { zIndex: 5 }, // keeps the suggestion list above the map
   swapBtn: {
     alignSelf: "flex-end",
@@ -620,26 +632,33 @@ const styles = StyleSheet.create({
 
   // map
   mapWrap: {
-    height: 290,
-    borderRadius: R.lg,
+    height: 178,
+    borderRadius: R.md,
     overflow: "hidden",
-    marginTop: SP.lg,
+    marginTop: SP.md,
     backgroundColor: colors.tint,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
   },
   mapButtons: { position: "absolute", top: SP.md, right: SP.md, alignItems: "flex-end" },
+  mapEmptyState: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: SP.xxl,
+    backgroundColor: "#FFFFFF99",
+  },
+  mapEmptyText: { color: colors.textSecondary, fontSize: 12, fontWeight: "700", textAlign: "center", marginTop: SP.xs },
   mapBtn: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 40,
-    paddingHorizontal: SP.md,
+    minHeight: 34,
+    paddingHorizontal: SP.sm,
     borderRadius: R.pill,
     backgroundColor: colors.surface,
   },
   mapBtnOn: { backgroundColor: colors.primary },
-  mapBtnText: { marginLeft: 6, fontSize: 13, fontWeight: "700", color: colors.primary },
-  mapHint: { fontSize: 12, lineHeight: 18, color: colors.textMuted, marginTop: SP.sm, paddingHorizontal: SP.xs },
+  mapBtnText: { marginLeft: 5, fontSize: 11, fontWeight: "700", color: colors.primary },
   overlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: `${colors.background}E6`,
@@ -669,35 +688,39 @@ const styles = StyleSheet.create({
   // route summary
   summary: {
     flexDirection: "row",
-    backgroundColor: colors.text,
-    borderRadius: R.lg,
-    paddingVertical: SP.lg,
-    marginTop: SP.lg,
+    alignItems: "center",
+    backgroundColor: colors.secondary,
+    borderRadius: R.md,
+    paddingVertical: SP.sm,
+    paddingHorizontal: SP.xs,
+    marginTop: SP.md,
   },
-  stat: { flex: 1, alignItems: "center" },
-  statValue: { fontSize: 17, fontWeight: "800", color: colors.white },
-  statLabel: { fontSize: 12, color: colors.disabledText, marginTop: 3 },
-  statDivider: { width: 1, backgroundColor: `${colors.white}33` },
+  stat: { flex: 1, alignItems: "center", paddingHorizontal: 2 },
+  statValue: { fontSize: 12, fontWeight: "800", color: colors.text, marginTop: 2, textAlign: "center" },
+  statLabel: { fontSize: 10, color: colors.textMuted, textAlign: "center" },
+  statDivider: { width: 1, height: 30, backgroundColor: colors.border },
+  priceHint: { color: colors.textMuted, fontSize: 11, marginTop: SP.sm, textAlign: "center" },
 
   // route choices
+  sectionTitle: { marginTop: SP.lg, marginBottom: SP.xs, fontSize: 16, fontWeight: "800", color: colors.text },
   routeCard: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: colors.surface,
-    borderRadius: R.lg,
-    padding: SP.lg,
-    marginTop: SP.md,
-    borderWidth: 2,
-    borderColor: "transparent",
+    borderRadius: R.md,
+    padding: SP.md,
+    marginTop: SP.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  routeCardOn: { backgroundColor: colors.tint, borderColor: colors.primary },
-  swatch: { width: 6, height: 38, borderRadius: 3, marginRight: SP.md },
-  routeTitle: { fontSize: 16, fontWeight: "700", color: colors.text },
-  routeSub: { fontSize: 13, color: colors.textMuted, marginTop: 3 },
+  routeCardOn: { backgroundColor: colors.surface, borderColor: colors.primary },
+  swatch: { width: 4, height: 34, borderRadius: 2, marginRight: SP.md },
+  routeTitle: { fontSize: 14, fontWeight: "700", color: colors.text },
+  routeSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   radio: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 2,
     borderColor: colors.border,
     alignItems: "center",
@@ -708,8 +731,8 @@ const styles = StyleSheet.create({
   // bottom button (same as Add Vehicle "Next" button)
   bottomBar: { paddingTop: SP.md },
   btn: {
-    height: 54,
-    borderRadius: R.md,
+    height: 52,
+    borderRadius: 14,
     backgroundColor: colors.primary,
     alignItems: "center",
     justifyContent: "center",

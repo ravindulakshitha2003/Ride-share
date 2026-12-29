@@ -121,6 +121,8 @@ export default function PublishDetailsScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      <View pointerEvents="none" style={styles.glowA} />
+      <View pointerEvents="none" style={styles.glowB} />
       <StatusBar barStyle="dark-content" backgroundColor={THEME.background} />
 
       <ScrollView
@@ -359,6 +361,26 @@ function VehicleCard({ vehicle, selected }) {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: THEME.background },
+  glowA: {
+    position: "absolute",
+    top: -90,
+    right: -110,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: "#FFB45B",
+    opacity: 0.72,
+  },
+  glowB: {
+    position: "absolute",
+    bottom: 80,
+    left: -165,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: THEME.primary,
+    opacity: 0.92,
+  },
 
   content: {
     flexGrow: 1,
