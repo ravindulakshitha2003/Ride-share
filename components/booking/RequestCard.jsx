@@ -9,6 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 
 import StatusBadge from './StatusBadge';
+import PassengerSummary from './PassengerSummary';
 import { PressScale, R, SHADOW, SP } from './bookingUi';
 import { dashboardColors as C } from '../../theme/colors';
 import { formatDistance, formatDuration, timeAgo } from '../../utils/bookingFormat';
@@ -35,24 +36,26 @@ function InfoPill({ icon, label, tone = 'violet' }) {
   );
 }
 
+// Show unknown walking distances while suppressing negligible known walks.
 function WalkNote({ meters }) {
-  if (!(meters >= MIN_WALK_M)) return null;
+  if (meters != null && !(meters >= MIN_WALK_M)) return null;
   return (
     <View style={styles.walkRow}>
       <Icon name="walk" size={14} color={C.textMuted} />
-      <Text style={styles.walkText}>{formatDistance(meters)} walk</Text>
+      <Text style={styles.walkText}>{meters == null ? "Walking distance unavailable" : `${formatDistance(meters)} walk`}</Text>
     </View>
   );
 }
 
+// Summarize a single booking and open its full details by ID.
 export default function RequestCard({ request, onPress }) {
   const { pickup, dropoff, requestedSeats, detour, createdAt, status, note } = request;
 
-  const pickupWalk = Number(pickup?.walkDistanceM) || 0;
-  const dropoffWalk = Number(dropoff?.walkDistanceM) || 0;
+  const pickupWalk = pickup?.walkDistanceM ?? null;
+  const dropoffWalk = dropoff?.walkDistanceM ?? null;
   const seats = Number(requestedSeats) || 0;
-  const extraDistance = Number(detour?.extraDistanceM) || 0;
-  const extraDuration = Number(detour?.extraDurationSeconds) || 0;
+  const extraDistance = detour?.extraDistanceM ?? null;
+  const extraDuration = detour?.extraDurationSeconds ?? null;
 
   return (
     <PressScale
@@ -69,6 +72,7 @@ export default function RequestCard({ request, onPress }) {
         </View>
       </View>
 
+      <PassengerSummary passenger={request.passenger} />
       {/* Pickup -> Drop-off */}
       <View style={styles.timeline}>
         <View style={styles.rail} />
@@ -114,8 +118,9 @@ export default function RequestCard({ request, onPress }) {
             tone="amber"
           />
         ) : (
-          <InfoPill icon="check-circle-outline" label="No detour" tone="green" />
+          <InfoPill icon="map-marker-path" label={extraDistance === 0 && extraDuration === 0 ? "No detour" : "Detour unavailable"} tone={extraDistance === 0 && extraDuration === 0 ? "green" : "grey"} />
         )}
+        <InfoPill icon="cash" label={request.fare ? `${request.fare.currency} ${request.fare.total}` : "Fare unavailable"} tone="grey" />
         {note ? <InfoPill icon="message-text-outline" label="Has note" tone="grey" /> : null}
       </View>
 

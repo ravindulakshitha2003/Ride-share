@@ -158,8 +158,8 @@ function mapBackendRide(row, date) {
     rideDistanceMeters: row.ride_distance_meters == null && row.rideDistanceMeters == null && row.distanceMeters == null ? null : Number(row.ride_distance_meters ?? row.rideDistanceMeters ?? row.distanceMeters),
     fullRouteDistanceMeters: Number(row.full_route_distance_meters ?? 0),
     fullRouteDurationSeconds: Number(row.full_route_duration_seconds ?? 0),
-    suggestedPickup: row.suggested_pickup || row.suggestedPickup || row.origin,
-    suggestedDropoff: row.suggested_dropoff || row.suggestedDropoff || row.destination,
+    suggestedPickup: row.suggested_pickup || row.suggestedPickup || null,
+    suggestedDropoff: row.suggested_dropoff || row.suggestedDropoff || null,
     matchedRouteSegment: row.matched_route_segment || row.matchedRouteSegment || row.geometry,
     intermediateStops,
     ridePreferences,
@@ -457,7 +457,15 @@ export default function ResultsScreen() {
         maxDistanceMeters: 5000,
       });
 
-      setRides(rows.map((row) => mapBackendRide(row, cleanDate)));
+      setRides(rows.map((row) => ({
+        ...mapBackendRide(row, cleanDate),
+        requestedJourney: {
+          origin: { ...fromCoords, name: from },
+          destination: { ...toCoords, name: to },
+          travel: { date: cleanDate, time: null, timezone: 'Asia/Colombo' },
+          seats: passengers,
+        },
+      })));
     } catch (err) {
       console.log('Ride search error:', err?.message);
       setApiError(err?.message || 'Something went wrong. Please try again.');
@@ -469,7 +477,7 @@ export default function ResultsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [fromCoords, toCoords, date, passengers, showToast]);
+  }, [fromCoords, toCoords, from, to, date, passengers, showToast]);
 
   /* -------------------------------------------------------
      FILTER CALCULATION
@@ -581,14 +589,17 @@ export default function ResultsScreen() {
             dropoff_distance_meters: item.dropoffDistanceMeters ?? raw.dropoff_distance_meters,
 
             // Map markers and route geometry
-            suggested_pickup: item.suggestedPickup || raw.suggested_pickup || fromCoords,
-            suggested_dropoff: item.suggestedDropoff || raw.suggested_dropoff || toCoords,
+            suggested_pickup: item.suggestedPickup || raw.suggested_pickup || null,
+            suggested_dropoff: item.suggestedDropoff || raw.suggested_dropoff || null,
             matched_route_segment:
               item.matchedRouteSegment || raw.matched_route_segment || raw.geometry,
 
             // Search coordinates passed as fallback
-            searchPickup: fromCoords,
-            searchDropoff: toCoords,
+            searchPickup: item.requestedJourney?.origin,
+            searchDropoff: item.requestedJourney?.destination,
+            requestedTravel: item.requestedJourney?.travel,
+            requestedSeats: item.requestedJourney?.seats,
+            currency: item.currency || raw.currency,
           };
 
           requestAnimationFrame(() => {
@@ -597,7 +608,7 @@ export default function ResultsScreen() {
                 pathname: '/ride-details',
                 params: {
                   ride: JSON.stringify(rideDetails),
-                  passengers: String(passengers),
+                  passengers: String(item.requestedJourney?.seats ?? 1),
                 },
               });
             } catch (err) {
@@ -612,7 +623,7 @@ export default function ResultsScreen() {
         }}
       />
     ),
-    [router, passengers, fromCoords, toCoords, navigatingRideId, showToast]
+    [router, navigatingRideId, showToast]
   );
 
   function locationProps(type, value, coords, setValue, setCoords) {
