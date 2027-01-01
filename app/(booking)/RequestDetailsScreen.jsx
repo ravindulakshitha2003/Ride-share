@@ -3,7 +3,6 @@ import TripVerificationCard from '../../components/booking/TripVerificationCard'
 
 import {
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +20,7 @@ import {
 } from 'react-native';
 
 import {
+  useFocusEffect,
   useLocalSearchParams,
   useNavigation,
   useRouter,
@@ -42,6 +42,8 @@ import {
 import { dashboardColors as C, freshMobility } from '../../theme/colors';
 import { BackgroundCircles, useAppFonts, withFont } from '../../components/ride/rideDesign';
 import ReasonModal from '../../components/booking/ReasonModal';
+import PassengerSummary from '../../components/booking/PassengerSummary';
+import BookingRouteMap from '../../components/booking/BookingRouteMap';
 import RateTripBar from '../../components/review/RateTripBar';
 
 import {
@@ -64,6 +66,7 @@ function requestTimestamp(value) {
   return value && Number.isFinite(new Date(value).getTime()) ? formatDateTime(value) : 'Time unavailable';
 }
 
+// Display enriched driver request details and preserve the existing lifecycle actions.
 export default function RequestDetailsScreen() {
   const router = useRouter();
   const navigation = useNavigation();
@@ -92,6 +95,7 @@ export default function RequestDetailsScreen() {
   const [error, setError] = useState(null);
   const [busyAction, setBusyAction] = useState(null);
   const actionInFlight = useRef(false);
+  const loadVersion = useRef(0);
   const [reasonFor, setReasonFor] = useState(null);
 
   // Return to the incoming requests screen.
@@ -107,7 +111,9 @@ export default function RequestDetailsScreen() {
   // Load booking details
   // ---------------------------------------------------------------------------
 
+  // Ignore stale responses if the screen refreshes or a decision changes the request.
   const load = useCallback(async () => {
+    const version = ++loadVersion.current;
     if (!bookingId) {
       setError('No booking was selected.');
       setLoading(false);
@@ -123,18 +129,20 @@ export default function RequestDetailsScreen() {
         throw new Error('Booking details were not returned by the server.');
       }
 
-      setBooking(data);
+      if (loadVersion.current === version) setBooking(data);
     } catch (err) {
       console.error('Failed to load booking details:', err);
-      setError(err.message || 'Unable to load booking details.');
+      if (loadVersion.current === version) setError(err.message || 'Unable to load booking details.');
     } finally {
-      setLoading(false);
+      if (loadVersion.current === version) setLoading(false);
     }
   }, [bookingId]);
 
-  useEffect(() => {
+  // Refresh whenever a driver returns to this screen.
+  useFocusEffect(useCallback(() => {
     load();
-  }, [load]);
+    return () => { loadVersion.current += 1; };
+  }, [load]));
 
   // ---------------------------------------------------------------------------
   // Shared action handler
@@ -148,13 +156,14 @@ export default function RequestDetailsScreen() {
   ) {
     if (actionInFlight.current) return;
     actionInFlight.current = true;
+    loadVersion.current += 1;
     setBusyAction(action);
 
     try {
       const updated = await apiCall();
 
       if (updated) {
-        setBooking(updated);
+        setBooking(current => ({ ...current, ...updated }));
       } else {
         await load();
       }
@@ -353,16 +362,7 @@ export default function RequestDetailsScreen() {
   const hasRatingAction = booking.status === 'COMPLETED' && (booking.bookingId ?? bookingId) && booking.passengerId && booking.driverId;
   const hasFooter = hasDecisionActions || hasRatingAction;
 
-  const passengerShortId = booking.passengerId
-    ? String(booking.passengerId).slice(-6).toUpperCase()
-    : null;
-
   const journey = booking.passengerJourney;
-  const journeyDiffers =
-    journey?.origin?.name &&
-    journey?.destination?.name &&
-    (journey.origin.name !== booking.pickup?.name ||
-      journey.destination.name !== booking.dropoff?.name);
 
   // ---------------------------------------------------------------------------
   // Main screen (full details page)
@@ -393,20 +393,12 @@ export default function RequestDetailsScreen() {
             </View>
           </View>
 
-          {/* Passenger */}
-          <View style={styles.passengerRow}>
-            <View style={styles.avatar}>
-              <Icon name="account-outline" size={25} color={C.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.passengerTitle}>{booking.passengerName || booking.passenger?.name || 'Passenger'}</Text>
-              <Text style={styles.muted} numberOfLines={1}>
-                {passengerShortId
-                  ? `ID ending ${passengerShortId}`
-                  : 'Passenger information unavailable'}
-              </Text>
-            </View>
-          </View>
+          <PassengerSummary passenger={booking.passenger} />
+          {!booking.passenger && <Pressable onPress={load} accessibilityRole="button"><Text style={styles.muted}>Retry passenger details</Text></Pressable>}
+          <Text style={styles.value}>{booking.fare ? `${booking.fare.currency} ${booking.fare.total} total (${booking.fare.perSeat} per seat)` : 'Fare unavailable'}</Text>
+          {!booking.fare && <Text style={styles.muted}>Older request details may be incomplete.</Text>}
+          <Text style={styles.muted}>Requested travel: {booking.requestedTravel ? `${booking.requestedTravel.date}${booking.requestedTravel.time ? ' ' + booking.requestedTravel.time : ''}` : 'Unavailable'}</Text>
+          <Text style={styles.muted}>Driver departure: {booking.ride?.departureAt ? requestTimestamp(booking.ride.departureAt) : 'Unavailable'}</Text>
 
           <View style={styles.statsRow}>
             <Stat
@@ -423,7 +415,7 @@ export default function RequestDetailsScreen() {
               tint={C.surface}
               color={C.primary}
               label="Extra distance"
-              value={formatDistance(detour.extraDistanceM)}
+              value={detour.extraDistanceM == null ? "Unavailable" : formatDistance(detour.extraDistanceM)}
               styles={styles}
             />
 
@@ -437,15 +429,15 @@ export default function RequestDetailsScreen() {
             />
           </View>
 
-          {booking.note ? (
+          {(
             <View style={styles.noteBox}>
               <Icon name="message-text-outline" size={18} color={C.primary} />
               <View style={{ flex: 1, marginLeft: SP.sm }}>
                 <Text style={styles.label}>Note from passenger</Text>
-                <Text style={styles.note}>"{booking.note}"</Text>
+                <Text style={styles.note}>{booking.note || "No notes provided"}</Text>
               </View>
             </View>
-          ) : null}
+          )}
         </LinearGradient>
 
         {/* Pickup and drop-off */}
@@ -467,14 +459,14 @@ export default function RequestDetailsScreen() {
             />
           </LinearGradient>
 
-          {journeyDiffers ? (
-            <View style={styles.journeyBox}>
-              <Icon name="account-arrow-right-outline" size={16} color={C.textMuted} />
-              <Text style={styles.journeyText} numberOfLines={2}>
-                Passenger's trip: {journey.origin.name} to {journey.destination.name}
-              </Text>
-            </View>
-          ) : null}
+          <View style={styles.journeyBox}>
+            <Text style={styles.journeyText}>Passenger journey: {journey?.origin?.name || 'Unavailable'} to {journey?.destination?.name || 'Unavailable'}</Text>
+          </View>
+          <View style={styles.journeyBox}>
+            <Text style={styles.journeyText}>Driver journey: {booking.ride?.origin?.name || 'Unavailable'} to {booking.ride?.destination?.name || 'Unavailable'}</Text>
+          </View>
+          <BookingRouteMap booking={booking} />
+          {!booking.ride && <Pressable onPress={load} accessibilityRole="button"><Text style={styles.muted}>Retry ride details</Text></Pressable>}
 
           <Pressable style={styles.outlineBtn} onPress={openInMaps} accessibilityRole="button">
             <Icon name="google-maps" size={20} color={C.surface} />
@@ -672,7 +664,7 @@ function PointRow({ kind, title, point, styles }) {
             <Icon name="walk" size={14} color={C.textMuted} />
             <Text style={[styles.muted, { marginLeft: 4, flexShrink: 1 }]}>
               {describeMode(point.mode)}
-              {point.walkDistanceM > 0
+              {point.walkDistanceM == null ? ' - walking distance unavailable' : point.walkDistanceM > 0
                 ? ` · walks ${formatDistance(point.walkDistanceM)}`
                 : ''}
             </Text>

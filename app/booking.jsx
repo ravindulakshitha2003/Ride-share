@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,9 +20,10 @@ import { BackgroundCircles, useAppFonts, withFont } from '../components/ride/rid
 import { dashboardColors as C, freshMobility } from '../theme/colors';
 import { useToast } from '../context/ToastContext';
 
+// Display the quoted amount without rounding away cents.
 function formatCurrency(amount, currency = 'Rs') {
-  if (amount == null || Number.isNaN(Number(amount))) return `${currency} 0`;
-  return `${currency} ${String(Math.round(Number(amount))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
+  if (amount == null || !Number.isFinite(Number(amount))) return 'Fare unavailable';
+  return `${currency} ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function formatDistance(meters) {
@@ -37,18 +39,28 @@ function estimateWalkTime(meters) {
   return `${Math.ceil(m / 80)} min walk`;
 }
 
+// Read coordinates from the search or selected GeoJSON match.
 function extractCoords(source) {
   if (!source) return null;
-  if (source.coordinates && Array.isArray(source.coordinates)) {
+  if (source.geometry) return extractCoords(source.geometry);
+  if (source.coordinates && Array.isArray(source.coordinates) && source.coordinates[0] != null && source.coordinates[1] != null) {
     return { longitude: Number(source.coordinates[0]), latitude: Number(source.coordinates[1]) };
   }
-  if (source.latitude !== undefined && source.longitude !== undefined) {
+  if (source.latitude != null && source.longitude != null) {
     return { latitude: Number(source.latitude), longitude: Number(source.longitude) };
   }
-  if (source.lat !== undefined && source.lng !== undefined) {
+  if (source.lat != null && source.lng != null) {
     return { latitude: Number(source.lat), longitude: Number(source.lng) };
   }
   return null;
+}
+
+// Use the selected point name when available, otherwise label the actual coordinates.
+function namedPoint(source) {
+  const point = extractCoords(source);
+  if (!point || !Number.isFinite(point.latitude) || !Number.isFinite(point.longitude) ||
+      Math.abs(point.latitude) > 90 || Math.abs(point.longitude) > 180) return null;
+  return { ...point, name: source.name || source.label || `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}` };
 }
 
 function formatBookingDate(value) {
@@ -97,6 +109,7 @@ function TransferStep({ icon, title, detail, accent, styles }) {
 /* =======================================================
    BOOKING CONFIRMATION SCREEN (P2)
 ======================================================= */
+// Confirm and submit the exact passenger journey and fare.
 export default function BookingScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -116,19 +129,26 @@ export default function BookingScreen() {
     }
   }, [params.ride]);
 
-  const maxAvailableSeats = Number(ride.available_seats ?? ride.availableSeats ?? ride.seatsFree ?? 1);
-  const [selectedSeats, setSelectedSeats] = useState(1);
+  const availableSeats = Number(ride.available_seats ?? ride.availableSeats ?? ride.seatsFree ?? 0);
+  const maxAvailableSeats = Number.isFinite(availableSeats) ? Math.min(8, Math.max(0, availableSeats)) : 0;
+  const [selectedSeats, setSelectedSeats] = useState(Math.max(1, Math.min(maxAvailableSeats, Number(ride.requestedSeats) || 1)));
   const [isBooking, setIsBooking] = useState(false);
+  const [note, setNote] = useState('');
+  const [revisedFare, setRevisedFare] = useState(null);
+  const submission = useRef(false);
 
   const driver = ride.driver ;
-  const pricePerSeat = Number(ride.price_per_seat ?? ride.pricePerSeat ?? 0);
+  const pricePerSeat = Number(revisedFare?.perSeat ?? ride.price_per_seat ?? ride.pricePerSeat ?? NaN);
   const totalPrice = pricePerSeat * selectedSeats;
-  const currency = ride.currency || 'Rs';
+  const currency = revisedFare?.currency ?? ride.currency ?? 'LKR';
 
-  const originName = ride.origin_name || ride.from || 'Origin';
-  const destinationName = ride.destination_name || ride.to || 'Destination';
+  const passengerOrigin = useMemo(() => namedPoint(ride.searchPickup || ride.passengerJourney?.origin), [ride]);
+  const passengerDestination = useMemo(() => namedPoint(ride.searchDropoff || ride.passengerJourney?.destination), [ride]);
+  const pickupPoint = useMemo(() => namedPoint(ride.suggested_pickup || ride.suggestedPickup), [ride]);
+  const dropoffPoint = useMemo(() => namedPoint(ride.suggested_dropoff || ride.suggestedDropoff), [ride]);
   const departureDate = ride.departure_at || ride.departureAt || ride.date || 'Upcoming Trip';
 
+  // Keep requested seats within the current ride availability.
   const handleSeatChange = useCallback(
     (delta) => {
       setSelectedSeats((current) => {
@@ -141,15 +161,15 @@ export default function BookingScreen() {
     [maxAvailableSeats]
   );
 
+  // Validate all four points before opening the submission confirmation.
   const handleConfirmBooking = useCallback(async () => {
-    if (isBooking) return; // Prevent double submission
+    if (submission.current || isBooking) return;
     const routeId = ride.route_id || ride.id;
-    console.log()
-    if (!routeId) {
+    if (!routeId || !passengerOrigin || !passengerDestination || !pickupPoint || !dropoffPoint || !Number.isFinite(pricePerSeat) || pricePerSeat <= 0 || selectedSeats > maxAvailableSeats) {
       showToast({
         type: 'error',
         title: 'Invalid Route',
-        message: 'Invalid route selection. Please go back and try again.',
+        message: 'Check the selected journey, meeting points, seat availability and fare. Please go back and select a valid match.',
       });
       return;
     }
@@ -165,61 +185,21 @@ export default function BookingScreen() {
         {
           text: 'Submit Request',
           onPress: async () => {
+            if (submission.current) return;
+            submission.current = true;
             setIsBooking(true);
             try {
-              const pickupCoords =
-                extractCoords(ride.suggested_pickup) ||
-                extractCoords(ride.suggestedPickup) ||
-                extractCoords(ride.searchPickup) ||
-                extractCoords(ride.origin) ||
-                { latitude: 0, longitude: 0 };
-
-              const dropoffCoords =
-                extractCoords(ride.suggested_dropoff) ||
-                extractCoords(ride.suggestedDropoff) ||
-                extractCoords(ride.searchDropoff) ||
-                extractCoords(ride.destination) ||
-                { latitude: 0, longitude: 0 };
-
-              const originCoords =
-                extractCoords(ride.searchPickup) ||
-                extractCoords(ride.origin) ||
-                pickupCoords;
-
-              const destCoords =
-                extractCoords(ride.searchDropoff) ||
-                extractCoords(ride.destination) ||
-                dropoffCoords;
-
-         console.log("before "+driver);
-
               await bookRideSeat({
-                routeId,
-                seats: selectedSeats,
-                driver,
-
-                passengerOrigin: {
-                  name: originName,
-                  latitude: originCoords.latitude,
-                  longitude: originCoords.longitude,
-                },
-                passengerDestination: {
-                  name: destinationName,
-                  latitude: destCoords.latitude,
-                  longitude: destCoords.longitude,
-                },
-                pickupPoint: {
-                  name: originName,
-                  latitude: pickupCoords.latitude,
-                  longitude: pickupCoords.longitude,
-                },
-                dropoffPoint: {
-                  name: destinationName,
-                  latitude: dropoffCoords.latitude,
-                  longitude: dropoffCoords.longitude,
-                },
-                pickupWalkDistanceM: ride.pickup_distance_meters ?? ride.pickupDistanceMeters ?? 0,
-                dropoffWalkDistanceM: ride.dropoff_distance_meters ?? ride.dropoffDistanceMeters ?? 0,
+                routeId, seats: selectedSeats, driver,
+                passengerOrigin, passengerDestination, pickupPoint, dropoffPoint,
+                pickupWalkDistanceM: ride.pickup_distance_meters ?? ride.pickupDistanceMeters,
+                dropoffWalkDistanceM: ride.dropoff_distance_meters ?? ride.dropoffDistanceMeters,
+                pickupMode: ride.pickupMode ?? 'WALK_TO_ROUTE',
+                dropoffMode: ride.dropoffMode ?? 'WALK_TO_ROUTE',
+                extraDistanceM: ride.extraDistanceM,
+                extraDurationSeconds: ride.extraDurationSeconds,
+                note, requestedTravel: ride.requestedTravel,
+                expectedFare: { perSeat: pricePerSeat.toFixed(2), currency },
               });
 
               showToast({
@@ -240,6 +220,11 @@ export default function BookingScreen() {
                 ]
               );
             } catch (err) {
+              if (err.code === 'FARE_CHANGED' && err.response?.data?.data?.fare) {
+                setRevisedFare(err.response.data.data.fare);
+                Alert.alert('Fare changed', 'Review the updated fare before submitting again.');
+                return;
+              }
               showToast({
                 type: 'error',
                 title: 'Booking Request Failed',
@@ -247,13 +232,14 @@ export default function BookingScreen() {
               });
               Alert.alert('Booking Request Failed', err.message || 'Could not complete your request.');
             } finally {
+              submission.current = false;
               setIsBooking(false);
             }
           },
         },
       ]
     );
-  }, [ride, selectedSeats, totalPrice, currency, originName, destinationName, router, isBooking, showToast]);
+  }, [ride, selectedSeats, totalPrice, currency, pricePerSeat, maxAvailableSeats, driver, passengerOrigin, passengerDestination, pickupPoint, dropoffPoint, note, router, isBooking, showToast]);
 
   const seatLabel = `${selectedSeats} ${selectedSeats === 1 ? 'seat' : 'seats'}`;
   const estimatedFare = formatCurrency(totalPrice, currency);
@@ -277,7 +263,7 @@ export default function BookingScreen() {
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
       >
         <LinearGradient
           colors={[withAlpha(C.primary, 0.16), C.surface]}
@@ -296,8 +282,11 @@ export default function BookingScreen() {
         </LinearGradient>
 
         <View style={styles.routePoints}>
-          <JourneyPoint label="Origin" place={originName} styles={styles} />
-          <JourneyPoint label="Destination" place={destinationName} destination styles={styles} />
+          <JourneyPoint label="Passenger origin" place={passengerOrigin?.name || 'Unavailable'} styles={styles} />
+          <JourneyPoint label="Pickup" place={pickupPoint?.name || 'Unavailable'} styles={styles} />
+          <JourneyPoint label="Drop-off" place={dropoffPoint?.name || 'Unavailable'} styles={styles} />
+          <JourneyPoint label="Passenger destination" place={passengerDestination?.name || 'Unavailable'} destination styles={styles} />
+          <Text style={styles.caption}>Driver route: {ride.origin_name || ride.from} to {ride.destination_name || ride.to}</Text>
         </View>
 
         <LinearGradient
@@ -362,6 +351,13 @@ export default function BookingScreen() {
           </View>
         </View>
 
+        <View style={styles.routePoints}>
+          <Text style={styles.sectionTitle}>Notes for the driver (optional)</Text>
+          <TextInput multiline maxLength={1000} value={note} onChangeText={setNote}
+            accessibilityLabel="Notes for the driver" placeholder="Pickup instructions or special requests"
+            placeholderTextColor={C.textMuted} style={{ minHeight: 100, color: C.textPrimary, textAlignVertical: 'top', paddingVertical: 12 }} />
+          <Text style={styles.caption}>{note.length}/1000</Text>
+        </View>
         <View style={styles.fareTotal}>
           <Text style={styles.fareTotalLabel}>Estimated total</Text>
           <Text style={styles.fareTotalValue}>{estimatedFare}</Text>

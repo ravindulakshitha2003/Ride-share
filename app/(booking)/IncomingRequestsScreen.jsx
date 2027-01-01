@@ -41,6 +41,7 @@ export default function IncomingRequestsScreen() {
   // Prevent two API requests from running at the same time.
   const isFetching = useRef(false);
 
+  // Fetch all pending pages while preventing overlapping poll and refresh requests.
   const loadRequests = useCallback(async ({ silent = false } = {}) => {
     if (isFetching.current) return;
 
@@ -53,11 +54,15 @@ export default function IncomingRequestsScreen() {
     try {
       setError(null);
 
-      const data = await getIncomingRequests({
-        status: 'PENDING',
-      });
-
-      setRequests(Array.isArray(data) ? data : []);
+      const rows = new Map();
+      const limit = 100;
+      for (let offset = 0; ; offset += limit) {
+        const data = await getIncomingRequests({ status: 'PENDING', limit, offset });
+        if (!Array.isArray(data)) break;
+        data.forEach(item => rows.set(item.bookingId, item));
+        if (data.length < limit) break;
+      }
+      setRequests([...rows.values()]);
     } catch (err) {
       console.error('Failed to load incoming requests:', err);
       setError(err.message || 'Unable to load incoming requests.');

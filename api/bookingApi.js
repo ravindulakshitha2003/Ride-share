@@ -9,8 +9,8 @@ async function bookingRequest(bookingId, suffix = '', options) {
 }
 
 // Driver inbox and passenger booking history.
-export function getIncomingRequests({ status = 'PENDING', rideId } = {}) {
-  return request('/driver/requests', { query: { status, rideId } });
+export function getIncomingRequests({ status = 'PENDING', rideId, limit, offset } = {}) {
+  return request('/driver/requests', { query: { status, rideId, limit, offset } });
 }
 
 export function getAllPassengerRequests() {
@@ -58,32 +58,40 @@ export async function getRidePeopleDetails(driverId, rideId) {
 // Create a request using the selected matching route.
 export function bookRideSeat({
   routeId, seats, driver, passengerOrigin, passengerDestination, pickupPoint, dropoffPoint,
-  pickupWalkDistanceM = 0, dropoffWalkDistanceM = 0, note = null,
+  pickupWalkDistanceM = null, dropoffWalkDistanceM = null, note = null,
+  pickupMode = "WALK_TO_ROUTE", dropoffMode = "WALK_TO_ROUTE",
+  extraDistanceM = null, extraDurationSeconds = null, requestedTravel, expectedFare,
 }) {
-  const point = (value, fallback) => ({
-    name: value.name || fallback,
-    latitude: Number(value.latitude),
-    longitude: Number(value.longitude),
-  });
+  // Reject missing coordinates rather than turning them into a zero point.
+  const point = (value, fallback) => {
+    if (value?.latitude == null || value?.longitude == null || !Number.isFinite(Number(value.latitude)) ||
+        !Number.isFinite(Number(value.longitude)) || Math.abs(Number(value.latitude)) > 90 || Math.abs(Number(value.longitude)) > 180) {
+      throw new ApiError('Please select valid journey and meeting points.', 400, 'INVALID_LOCATION');
+    }
+    return { name: value.name || fallback, latitude: Number(value.latitude), longitude: Number(value.longitude) };
+  };
+  // Missing measurements are distinct from a measured zero.
+  const metric = value => value == null || !Number.isFinite(Number(value)) ? null : Math.round(Number(value));
   return request('', { method: 'POST', body: {
     rideId: String(routeId),
     requestedSeats: Number(seats),
     driverId: driver,
-    note: note || null,
+    note: note?.trim() || null,
+    requestedTravel, expectedFare,
     passengerJourney: {
       origin: point(passengerOrigin, 'Origin'),
       destination: point(passengerDestination, 'Destination'),
     },
     matchedJourney: {
       matchId: String(routeId),
-      pickupMode: 'WALK_TO_ROUTE',
-      dropoffMode: 'WALK_TO_ROUTE',
+      pickupMode,
+      dropoffMode,
       pickupPoint: point(pickupPoint, 'Pickup'),
       dropoffPoint: point(dropoffPoint, 'Dropoff'),
-      pickupWalkDistanceM: Math.round(Number(pickupWalkDistanceM)) || 0,
-      dropoffWalkDistanceM: Math.round(Number(dropoffWalkDistanceM)) || 0,
-      extraDistanceM: 0,
-      extraDurationSeconds: 0,
+      pickupWalkDistanceM: metric(pickupWalkDistanceM),
+      dropoffWalkDistanceM: metric(dropoffWalkDistanceM),
+      extraDistanceM: metric(extraDistanceM ?? (pickupMode === 'WALK_TO_ROUTE' && dropoffMode === 'WALK_TO_ROUTE' ? 0 : null)),
+      extraDurationSeconds: metric(extraDurationSeconds ?? (pickupMode === 'WALK_TO_ROUTE' && dropoffMode === 'WALK_TO_ROUTE' ? 0 : null)),
     },
   } });
 }

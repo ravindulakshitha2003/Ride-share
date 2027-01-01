@@ -94,6 +94,19 @@ test('all API domains use expected methods, paths, payloads and authentication',
     const created = await check(() => booking.bookRideSeat({ routeId: 'ride', seats: 1, driver: 'driver', passengerOrigin: point, passengerDestination: point, pickupPoint: point, dropoffPoint: point }), 'POST', '/api/v1/bookings');
     assert.equal(JSON.parse(created.body).matchedJourney.pickupMode, 'WALK_TO_ROUTE');
     await check(() => booking.getIncomingRequests({ rideId: 'ride' }), 'GET', '/api/v1/bookings/driver/requests?status=PENDING&rideId=ride');
+    const submitted = await check(() => booking.bookRideSeat({
+      routeId: 'ride', seats: 2, passengerOrigin: { ...point, name: 'Home' },
+      passengerDestination: { ...point, name: 'Work' },
+      pickupPoint: { ...point, name: 'Meeting point' }, dropoffPoint: { ...point, name: 'Exit point' },
+      note: 'Meet at gate', pickupWalkDistanceM: 0, requestedTravel: { date: '2027-01-12', timezone: 'Asia/Colombo' },
+      expectedFare: { perSeat: '250.00', currency: 'LKR' },
+    }), 'POST', '/api/v1/bookings');
+    const submittedBody = JSON.parse(submitted.body);
+    assert.equal(submittedBody.passengerJourney.origin.name, 'Home');
+    assert.equal(submittedBody.matchedJourney.pickupPoint.name, 'Meeting point');
+    assert.equal(submittedBody.matchedJourney.dropoffWalkDistanceM, null);
+    assert.equal(submittedBody.note, 'Meet at gate');
+    assert.equal(submittedBody.expectedFare.perSeat, '250.00');
     await check(() => booking.getAllPassengerRequests(), 'GET', '/api/v1/bookings/passenger');
     await check(() => booking.getRequestDetails('book'), 'GET', '/api/v1/bookings/driver/requests/book');
     await check(() => booking.getPassengerBookingById('book'), 'GET', '/api/v1/bookings/book');
