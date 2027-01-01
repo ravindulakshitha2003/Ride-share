@@ -43,7 +43,6 @@ import {
   formatDuration,
   timeAgo,
 } from '../../utils/bookingFormat';
-import RateTripBar from '../../components/review/RateTripBar';
 
 const MIN_WALK_M = 20; // ignore tiny walks such as 2 m
 const WALK_M_PER_MIN = 80; // average walking speed for the estimate
@@ -266,7 +265,7 @@ export default function PassengerBookingDetailsScreen() {
 
   /* ---------- Values for the page ---------- */
   const hero = STATUS_HERO[booking.status] || STATUS_HERO.CANCELLED;
-  const totalWalk = booking.pickupWalkM + booking.dropoffWalkM;
+  const totalWalk = booking.pickupWalkM == null || booking.dropoffWalkM == null ? null : booking.pickupWalkM + booking.dropoffWalkM;
   const searchedRoute =
     booking.originName && booking.destinationName
       ? `${booking.originName} to ${booking.destinationName}`
@@ -328,7 +327,7 @@ export default function PassengerBookingDetailsScreen() {
                 tint={C.successSoft}
                 color={C.success}
                 label="Total walk"
-                value={totalWalk >= MIN_WALK_M ? formatDistance(totalWalk) : 'None'}
+                value={totalWalk == null ? 'Unavailable' : totalWalk >= MIN_WALK_M ? formatDistance(totalWalk) : 'None'}
               />
               <Stat
                 icon="map-marker-path"
@@ -336,7 +335,7 @@ export default function PassengerBookingDetailsScreen() {
                 color={C.amber}
                 label="Driver detour"
                 value={
-                  booking.extraDistanceM > 0
+                  booking.extraDistanceM == null || booking.extraDurationSeconds == null ? 'Unavailable' : booking.extraDistanceM > 0
                     ? `+${formatDuration(booking.extraDurationSeconds)}`
                     : 'None'
                 }

@@ -11,7 +11,8 @@ export function formatDistance(meters) {
 
 /** 300 -> "5 min", 3900 -> "1 h 5 min" */
 export function formatDuration(seconds) {
-  if (!seconds) return '0 min';
+  if (seconds == null) return 'Unavailable';
+  if (seconds === 0) return '0 min';
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} min`;
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
