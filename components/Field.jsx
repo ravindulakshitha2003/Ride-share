@@ -1,7 +1,8 @@
 
 
 import { View ,TextInput ,Text ,StyleSheet } from "react-native";
-import { colors } from "../theme/colors";
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from "../theme/colors";
 
 export function Field({ label, error, multiline, ...inputProps  }) {
   return (
@@ -12,7 +13,7 @@ export function Field({ label, error, multiline, ...inputProps  }) {
         // Normal box, taller if multiline, red border if there is an error
         style={[styles.input, multiline && styles.multiline, error && styles.inputError]}
         // Light grey hint text
-        placeholderTextColor="#9CA3AF"
+        placeholderTextColor={colors.placeholder}
         // Do not capitalise automatically (screens can override this)
         autoCapitalize="none"
         // Allow several lines when requested

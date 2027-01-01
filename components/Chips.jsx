@@ -1,6 +1,7 @@
 import { View ,TextInput ,Text ,StyleSheet } from "react-native";
 import { TouchableOpacity } from "react-native";
-import { colors } from "../theme/colors";
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from "../theme/colors";
 
 
  export function Chips({ label, options, value, onChange, error }) {
@@ -58,7 +59,7 @@ const styles = StyleSheet.create({
   // Small red text under a field
   fieldError: { color: colors.error, fontSize: 13, marginTop: 4 },
   // Red message box at the top of the form
-  apiError: { color: colors.error, backgroundColor: '#FEE2E2', padding: 12, borderRadius: 10, marginBottom: 8 },
+  apiError: { color: colors.error, backgroundColor: colors.errorSoft, padding: 12, borderRadius: 10, marginBottom: 8 },
   // Centres the photo picker
   photoWrap: { alignItems: 'center', marginVertical: 12 },
   // Round placeholder/frame for the photo

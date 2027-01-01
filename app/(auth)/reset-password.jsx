@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { colors } from '../../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../../theme/colors';
 import AuthLayout from '../../components/AuthLayout';
 import IconField from '../../components/IconField';
 import { passwordStrength } from '../../utils/passwordStrength';
@@ -143,16 +144,16 @@ export default function ResetPassword() {
 const styles = StyleSheet.create({
   apiError: {
     color: colors.error,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.errorSoft,
     padding: 12,
     borderRadius: 10,
     marginTop: 8,
   },
   bars: { flexDirection: 'row', gap: 6, marginTop: 10 },
-  bar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: '#E5E7EB' },
+  bar: { flex: 1, height: 5, borderRadius: 3, backgroundColor: colors.border },
   strength: { fontSize: 12, marginTop: 6 },
   button: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.button,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',

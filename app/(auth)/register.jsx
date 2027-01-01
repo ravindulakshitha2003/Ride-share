@@ -24,7 +24,9 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
-import { colors } from '../../theme/colors';
+// Shared form palette (same colours as the Confirm booking page)
+import { formColors as colors } from '../../theme/colors';
+import { BackgroundCircles } from '../../components/ride/rideDesign';
 import useAuth from '../../hooks/useAuth';
 import { getErrorMessage } from '../../api/client';
 
@@ -139,7 +141,7 @@ function IconField({
 
         <TextInput
           style={[styles.fieldInput, multiline && styles.fieldInputMulti]}
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={colors.placeholder}
           secureTextEntry={isPassword && hidden}
           multiline={multiline}
           onFocus={() => setFocused(true)}
@@ -156,7 +158,7 @@ function IconField({
             <Ionicons
               name={hidden ? 'eye-outline' : 'eye-off-outline'}
               size={20}
-              color="#6B7280"
+              color={colors.textMuted}
             />
           </TouchableOpacity>
         ) : null}
@@ -225,7 +227,7 @@ function DateInputField({
           value={value}
           onChangeText={(text) => onChangeText(formatDateInput(text))}
           placeholder="YYYY-MM-DD"
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={colors.placeholder}
           keyboardType="number-pad"
           maxLength={10}
           onFocus={() => setFocused(true)}
@@ -1041,7 +1043,7 @@ const result = fromCamera
             <Ionicons
               name="car-sport-outline"
               size={22}
-              color={colors.primary}
+              color={colors.highlightText}
             />
           </View>
 
@@ -1363,6 +1365,8 @@ const result = fromCamera
 
   return (
     <SafeAreaView style={styles.safeArea}>
+      {/* Orange and teal circles behind the page */}
+      <BackgroundCircles />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -1400,13 +1404,16 @@ const result = fromCamera
               <Text style={styles.apiError}>{formError}</Text>
             ) : null}
 
-            {stepKey === 'basic' ? renderBasicStep() : null}
-            {stepKey === 'more' ? renderMoreStep() : null}
-            {stepKey === 'licence' ? renderLicenceStep() : null}
-            {stepKey === 'contact' ? renderContactStep() : null}
-            {stepKey === 'vehicle' ? renderVehicleStep() : null}
-            {stepKey === 'vehicleDetails' ? renderVehicleDetailsStep() : null}
-            {stepKey === 'documents' ? renderDocumentsStep() : null}
+            {/* White card, so the form stays readable on top of the circles */}
+            <View style={styles.card}>
+              {stepKey === 'basic' ? renderBasicStep() : null}
+              {stepKey === 'more' ? renderMoreStep() : null}
+              {stepKey === 'licence' ? renderLicenceStep() : null}
+              {stepKey === 'contact' ? renderContactStep() : null}
+              {stepKey === 'vehicle' ? renderVehicleStep() : null}
+              {stepKey === 'vehicleDetails' ? renderVehicleDetailsStep() : null}
+              {stepKey === 'documents' ? renderDocumentsStep() : null}
+            </View>
 
             {/* Back and Next / Create account buttons */}
             <View style={styles.navRow}>
@@ -1457,15 +1464,15 @@ const result = fromCamera
 }
 
 const styles = StyleSheet.create({
-  verifiedNote: { color: '#16A34A', fontSize: 12, fontWeight: '600', marginTop: 4 },
+  verifiedNote: { color: colors.success, fontSize: 12, fontWeight: '600', marginTop: 4 },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
   },
 
+  // No background here, otherwise it would cover the circles
   flex: {
     flex: 1,
-    backgroundColor: colors.background,
   },
 
   container: {
@@ -1489,10 +1496,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
 
+  // Orange pill, like the "per seat" price on Confirm booking
   stepText: {
+    alignSelf: 'flex-start',
     fontSize: 13,
-    color: colors.text,
-    opacity: 0.7,
+    fontWeight: '600',
+    color: colors.highlightText,
+    backgroundColor: colors.highlightSoft,
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     marginTop: 8,
     marginBottom: 16,
   },
@@ -1508,6 +1522,14 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginTop: 4,
     marginBottom: 16,
+  },
+
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
   },
 
   label: {
@@ -1531,7 +1553,7 @@ const styles = StyleSheet.create({
 
   apiError: {
     color: colors.error,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: colors.errorSoft,
     padding: 12,
     borderRadius: 10,
     marginBottom: 8,
@@ -1570,6 +1592,7 @@ const styles = StyleSheet.create({
 
   fieldInput: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 12,
     fontSize: 16,
     color: colors.text,
@@ -1726,9 +1749,7 @@ const styles = StyleSheet.create({
   driverCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.white,
-    borderWidth: 1.5,
-    borderColor: colors.border,
+    backgroundColor: colors.highlightSoft,
     borderRadius: 14,
     padding: 14,
     marginTop: 24,
@@ -1739,7 +1760,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#EEEBFF',
+    backgroundColor: colors.highlight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1784,8 +1805,7 @@ const styles = StyleSheet.create({
   },
 
   backButton: {
-    borderWidth: 1,
-    borderColor: colors.primary,
+    backgroundColor: colors.control,
     borderRadius: 10,
     paddingVertical: 14,
     paddingHorizontal: 24,
@@ -1803,7 +1823,7 @@ const styles = StyleSheet.create({
 
   button: {
     flex: 1,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.button,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',

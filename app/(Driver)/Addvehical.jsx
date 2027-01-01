@@ -47,7 +47,10 @@ import * as Haptics from 'expo-haptics';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons as Icon } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { dashboardColors as colors } from '../../theme/colors';
+// `colors` = the original look, still used for lorries.
+// `formColors` = the new look (same as Confirm booking), used for every other vehicle type.
+import { dashboardColors as colors, formColors } from '../../theme/colors';
+import { BackgroundCircles } from '../../components/ride/rideDesign';
 import { getMyVehicles, createVehicle } from '../../api/vehicleApi';
 import { useNotifications } from '../../context/notificationContext';
 
@@ -257,9 +260,12 @@ function validateStep(step, f) {
 /* ===========================================================================
  * 6. UI PRIMITIVES
  * ========================================================================= */
-function GradientScreen({ children }) {
+// newLook = true: new colours. newLook = false: original look (lorry).
+function GradientScreen({ newLook, children }) {
   return (
     <View style={[S.flex, { backgroundColor: C.surface }]}>
+      {/* Orange and teal circles behind the page (not shown for lorries) */}
+      {newLook ? <BackgroundCircles /> : null}
       {children}
     </View>
   );
@@ -286,25 +292,38 @@ function PressScale({ onPress, disabled, style, children, label, role = 'button'
   );
 }
 
-function PrimaryButton({ title, onPress, disabled, loading, dark, icon, style }) {
+// New look: navy button, or orange with `highlight`. Original look (lorry): teal, or dark with `dark`.
+function PrimaryButton({ title, onPress, disabled, loading, dark, highlight, newLook, icon, style }) {
+  const off = disabled || loading;
+  let background = dark ? C.text : C.primary;
+  let textColor = C.white;
+  if (newLook) {
+    background = highlight ? formColors.highlight : formColors.button;
+    textColor = highlight ? C.text : C.white;
+    // Solid grey when off, so the background circle does not show through the button
+    if (off) {
+      background = formColors.border;
+      textColor = C.textMuted;
+    }
+  }
   return (
     <PressScale
       onPress={onPress}
-      disabled={disabled || loading}
+      disabled={off}
       label={title}
       style={[
         S.btn,
-        { backgroundColor: dark ? C.text : C.primary },
-        (disabled || loading) && { opacity: 0.45 },
+        { backgroundColor: background },
+        off && !newLook && { opacity: 0.45 },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={C.white} />
+        <ActivityIndicator color={textColor} />
       ) : (
         <View style={S.row}>
-          <Text style={S.btnText}>{title}</Text>
-          {icon ? <Icon name={icon} size={20} color={C.white} style={{ marginLeft: SP.sm }} /> : null}
+          <Text style={[S.btnText, { color: textColor }]}>{title}</Text>
+          {icon ? <Icon name={icon} size={20} color={textColor} style={{ marginLeft: SP.sm }} /> : null}
         </View>
       )}
     </PressScale>
@@ -544,8 +563,9 @@ function SwatchRow({ value, onChange }) {
   );
 }
 
-function StatusBadge({ status }) {
-  const color = C.status[String(status).toLowerCase()] || C.status.inactive;
+// `tone` is optional: it replaces the default colour of the status.
+function StatusBadge({ status, tone }) {
+  const color = tone || C.status[String(status).toLowerCase()] || C.status.inactive;
   return (
     <View style={[S.badge, { backgroundColor: `${color}1F` }]} accessibilityLabel={`Status ${status}`}>
       <View style={[S.badgeDot, { backgroundColor: color }]} />
@@ -1023,15 +1043,17 @@ function Step6Review({ form, goEdit, submitError }) {
 /* ===========================================================================
  * 8. SUCCESS SCREEN
  * ========================================================================= */
-const CONFETTI_COLORS = [C.primary, C.accent, C.secondary, C.lightPink];
+const CONFETTI_COLORS = [C.primary, C.accent, C.secondary, C.lightPink]; // original look (lorry)
+const NEW_CONFETTI_COLORS = [C.primary, formColors.highlight, formColors.button, formColors.highlightSoft];
 
-function Confetti() {
+function Confetti({ newLook }) {
+  const palette = newLook ? NEW_CONFETTI_COLORS : CONFETTI_COLORS;
   const { height } = Dimensions.get('window');
   const pieces = useRef(
     Array.from({ length: 26 }, (_, i) => ({
       left: `${Math.random() * 96}%`,
       size: 8 + Math.random() * 8,
-      color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+      color: palette[i % palette.length],
       delay: Math.random() * 500,
       dur: 1800 + Math.random() * 1400,
       y: new Animated.Value(-30),
@@ -1067,7 +1089,7 @@ function Confetti() {
   );
 }
 
-function SuccessScreen({ onAddAnother, onViewVehicles }) {
+function SuccessScreen({ onAddAnother, onViewVehicles, newLook }) {
   const s = useRef(new Animated.Value(0)).current;
   const bottomSpace = useBottomSpace();
   useEffect(() => {
@@ -1079,8 +1101,8 @@ function SuccessScreen({ onAddAnother, onViewVehicles }) {
     }
   }, [s]);
   return (
-    <GradientScreen>
-      <Confetti />
+    <GradientScreen newLook={newLook}>
+      <Confetti newLook={newLook} />
       <SafeAreaView edges={['top', 'left', 'right']} style={[S.flex, S.center, { padding: SP.xxl, paddingBottom: bottomSpace }]}>
         <Animated.View style={[S.successCircle, { transform: [{ scale: s }] }]}>
           <Icon name="check" size={64} color={C.white} />
@@ -1091,10 +1113,16 @@ function SuccessScreen({ onAddAnother, onViewVehicles }) {
         <Text style={[S.sub, { textAlign: 'center', marginVertical: SP.md }]}>
           Your vehicle details have been submitted. We will notify you when its status changes.
         </Text>
-        <StatusBadge status="Pending" />
+        <StatusBadge status="Pending" tone={newLook ? formColors.highlightText : undefined} />
         <View style={{ width: '100%', maxWidth: MAX_W, marginTop: SP.xxxl }}>
-          <PrimaryButton title="View my vehicles" onPress={onViewVehicles} dark />
-          <PrimaryButton title="Add another vehicle" onPress={onAddAnother} style={{ marginTop: SP.md, backgroundColor: C.tint }} />
+          <PrimaryButton title="View my vehicles" onPress={onViewVehicles} dark newLook={newLook} />
+          <PrimaryButton
+            title="Add another vehicle"
+            onPress={onAddAnother}
+            highlight
+            newLook={newLook}
+            style={[{ marginTop: SP.md }, !newLook && { backgroundColor: C.tint }]}
+          />
         </View>
       </SafeAreaView>
     </GradientScreen>
@@ -1222,21 +1250,24 @@ function Wizard({ onCreated, onViewVehicles, onExit }) {
     setDone(false);
   };
 
-  if (done) return <SuccessScreen onAddAnother={reset} onViewVehicles={onViewVehicles} />;
+  // Lorries keep the original look; every other vehicle type gets the new colours.
+  const newLook = form.type !== 'Lorry';
+
+  if (done) return <SuccessScreen onAddAnother={reset} onViewVehicles={onViewVehicles} newLook={newLook} />;
 
   const stepProps = { form, set, dispatch, errors, submitError, goEdit };
   const isReview = step === 6;
 
   return (
-    <GradientScreen>
+    <GradientScreen newLook={newLook}>
       <SafeAreaView edges={['top', 'left', 'right']} style={S.flex}>
         <KeyboardAvoidingView style={S.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={S.shell}>
             <View style={S.topBar}>
-              <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Go back" style={S.backBtn}>
-                <Icon name="arrow-left" size={24} color={C.text} />
+              <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Go back" style={[S.backBtn, newLook && S.backBtnNew]}>
+                <Icon name="arrow-left" size={24} color={newLook ? C.primary : C.text} />
               </Pressable>
-              <Text style={S.stepCount} accessibilityLiveRegion="polite">
+              <Text style={[S.stepCount, newLook && S.stepCountNew]} accessibilityLiveRegion="polite">
                 Step {step} of {TOTAL_STEPS}
               </Text>
               <View style={{ width: 44 }} />
@@ -1261,12 +1292,13 @@ function Wizard({ onCreated, onViewVehicles, onExit }) {
             {/* Lifted above the system navigation bar */}
             <View style={[S.bottomBar, { paddingBottom: bottomSpace }]}>
               {isReview ? (
-                <PrimaryButton title="Submit for review" onPress={submit} loading={submitting} dark icon="send" />
+                <PrimaryButton title="Submit for review" onPress={submit} loading={submitting} dark newLook={newLook} icon="send" />
               ) : (
                 <PrimaryButton
                   title={editing ? 'Back to review' : 'Next'}
                   onPress={next}
                   disabled={!valid}
+                  newLook={newLook}
                   icon={editing ? 'check' : 'arrow-right'}
                 />
               )}
@@ -1329,6 +1361,9 @@ const S = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56 },
   backBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', ...SHADOW },
   stepCount: { fontSize: 14, fontWeight: '700', color: C.secondary },
+  // New look only: grey square back button, and an orange pill like the price on Confirm booking
+  backBtnNew: { borderRadius: R.sm, backgroundColor: formColors.control, elevation: 0, shadowOpacity: 0 },
+  stepCountNew: { color: formColors.highlightText, backgroundColor: formColors.highlightSoft, borderRadius: R.sm, overflow: 'hidden', paddingHorizontal: SP.md, paddingVertical: SP.xs },
   progressTrack: { height: 8, borderRadius: R.pill, backgroundColor: C.borderSubtle, overflow: 'hidden' },
   progressFill: { height: '100%', borderRadius: R.pill, backgroundColor: C.primary },
   bottomBar: { paddingTop: SP.md },
