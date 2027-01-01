@@ -4,6 +4,10 @@
 
 const pick = (row, snake, camel) => row?.[snake] ?? row?.[camel] ?? null;
 
+// Preserve unknown metrics instead of presenting them as measured zero.
+const metric = value => value == null || !Number.isFinite(Number(value)) ? null : Number(value);
+
+// Normalize both older flat booking rows and the current nested response.
 export function normalizeBooking(row) {
   return {
     bookingId: pick(row, 'booking_id', 'bookingId'),
@@ -23,16 +27,16 @@ export function normalizeBooking(row) {
     pickupLat: row?.pickup?.latitude ?? pick(row, 'pickup_lat', 'pickupLat'),
     pickupLng: row?.pickup?.longitude ?? pick(row, 'pickup_lng', 'pickupLng'),
     pickupMode: row?.pickup?.mode ?? pick(row, 'pickup_mode', 'pickupMode'),
-    pickupWalkM: Number(row?.pickup?.walkDistanceM ?? pick(row, 'pickup_walk_distance_m', 'pickupWalkDistanceM')) || 0,
+    pickupWalkM: metric(row?.pickup?.walkDistanceM ?? pick(row, 'pickup_walk_distance_m', 'pickupWalkDistanceM')),
 
     dropoffName: row?.dropoff?.name ?? pick(row, 'dropoff_point_name', 'dropoffPointName'),
     dropoffLat: row?.dropoff?.latitude ?? pick(row, 'dropoff_lat', 'dropoffLat'),
     dropoffLng: row?.dropoff?.longitude ?? pick(row, 'dropoff_lng', 'dropoffLng'),
     dropoffMode: row?.dropoff?.mode ?? pick(row, 'dropoff_mode', 'dropoffMode'),
-    dropoffWalkM: Number(row?.dropoff?.walkDistanceM ?? pick(row, 'dropoff_walk_distance_m', 'dropoffWalkDistanceM')) || 0,
+    dropoffWalkM: metric(row?.dropoff?.walkDistanceM ?? pick(row, 'dropoff_walk_distance_m', 'dropoffWalkDistanceM')),
 
-    extraDistanceM: Number(row?.detour?.extraDistanceM ?? pick(row, 'extra_distance_m', 'extraDistanceM')) || 0,
-    extraDurationSeconds: Number(row?.detour?.extraDurationSeconds ?? pick(row, 'extra_duration_seconds', 'extraDurationSeconds')) || 0,
+    extraDistanceM: metric(row?.detour?.extraDistanceM ?? pick(row, 'extra_distance_m', 'extraDistanceM')),
+    extraDurationSeconds: metric(row?.detour?.extraDurationSeconds ?? pick(row, 'extra_duration_seconds', 'extraDurationSeconds')),
 
     rejectReason: pick(row, 'reject_reason', 'rejectReason'),
     cancelReason: pick(row, 'cancel_reason', 'cancelReason'),

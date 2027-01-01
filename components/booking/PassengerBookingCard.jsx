@@ -16,7 +16,9 @@ export default function PassengerBookingCard({ booking, onPress, onCancel, cance
       icon: 'seat-passenger',
       label: seats > 0 ? `${seats} seat${seats === 1 ? '' : 's'}` : 'Seats unavailable',
     },
-    booking.extraDistanceM > 0
+    booking.extraDistanceM == null || booking.extraDurationSeconds == null
+      ? { icon: 'map-marker-path', label: 'Detour unavailable' }
+      : booking.extraDistanceM > 0
       ? {
           icon: 'map-marker-path',
           label: `+${formatDistance(booking.extraDistanceM)} / +${formatDuration(booking.extraDurationSeconds)}`,
