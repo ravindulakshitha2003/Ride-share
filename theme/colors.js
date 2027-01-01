@@ -150,6 +150,28 @@ export const dashboardColors = {
   lightBlue: freshMobility.subtleSurface,
 };
 
+// Form palette: login, register and add-vehicle pages.
+// Same look as the "Confirm booking" page. Change a colour here and all of them follow.
+export const formColors = {
+  ...dashboardColors,
+  // Headings. (dashboardColors.secondary is light grey, so a title would be invisible.)
+  secondary: freshMobility.textPrimary,
+  // Main action button: navy with white text
+  button: dashboardColors.primaryDark,
+  // Orange highlight: solid orange, soft orange background, and brown text on top of it
+  highlight: freshMobility.accent,
+  highlightSoft: freshMobility.warningSurface,
+  highlightText: freshMobility.warningForeground,
+  // Light grey background of small controls, such as the back button
+  control: freshMobility.secondary,
+  // Slightly darker border, so input boxes are easy to see on white
+  border: dashboardColors.line,
+  // Hint text inside empty input boxes
+  placeholder: '#6B7A81',
+  // Background of red error messages
+  errorSoft: freshMobility.dangerSurface,
+};
+
 export default colors;
 
 
