@@ -622,7 +622,7 @@ function PreferenceRow({ icon, title, subtitle, children }) {
   return (
     <View style={styles.preferenceCard}>
       <View style={styles.preferenceIcon}>
-        <Ionicons name={icon} size={19} color={THEME.primary} />
+        <Ionicons name={icon} size={19} color={THEME.primaryDark} />
       </View>
       <View style={styles.preferenceContent}>
         <Text style={styles.preferenceTitle}>{title}</Text>
@@ -732,7 +732,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: THEME.white,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 0,
@@ -879,7 +879,7 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 46,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.primary,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -948,10 +948,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    backgroundColor: THEME.white,
+    backgroundColor: THEME.subtleSurface,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.line,
     padding: 12,
     marginBottom: 10,
   },
@@ -960,7 +960,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 13,
-    backgroundColor: THEME.subtleSurface,
+    backgroundColor: '#E3EFEC',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -994,7 +994,7 @@ const styles = StyleSheet.create({
 
   option: {
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.textSecondary,
     borderRadius: 11,
     minHeight: 38,
     paddingHorizontal: 12,
@@ -1005,7 +1005,7 @@ const styles = StyleSheet.create({
   },
 
   optionSelected: {
-    backgroundColor: THEME.subtleSurface,
+    backgroundColor: THEME.primary,
     borderColor: THEME.primary,
   },
 
@@ -1016,7 +1016,7 @@ const styles = StyleSheet.create({
   },
 
   optionTextSelected: {
-    color: THEME.primary,
+    color: THEME.white,
     fontWeight: '800',
   },
 
@@ -1049,14 +1049,15 @@ const styles = StyleSheet.create({
 
   waitingOption: {
     borderWidth: 1,
-    borderColor: THEME.border,
+    borderColor: THEME.textSecondary,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
+    backgroundColor: THEME.white,
   },
 
   waitingOptionSelected: {
-    backgroundColor: THEME.subtleSurface,
+    backgroundColor: THEME.primary,
     borderColor: THEME.primary,
   },
 
@@ -1067,7 +1068,7 @@ const styles = StyleSheet.create({
   },
 
   waitingOptionTextSelected: {
-    color: THEME.primary,
+    color: THEME.white,
   },
 
   saveButton: {
@@ -1087,7 +1088,7 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     backgroundColor: 'transparent',
     borderTopWidth: 1,
-    borderTopColor: THEME.border,
+    borderTopColor: THEME.line,
   },
 
   saveButtonDisabled: {
